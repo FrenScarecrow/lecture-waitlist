@@ -58,15 +58,37 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
-        <!-- 仅用于 BCrypt 密码哈希（seed 校验），不引入 Security 自动配置 -->
+        <!-- BCrypt 密码哈希；0-2 起由 spring-boot-starter-security 传递提供，此处保留显式声明（版本由 Boot 父 POM 管理） -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+        <!-- 0-2：认证与鉴权（ADR-008 / 规则 14）-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- 0-2：会话存 MySQL（Spring Session JDBC，规则 11），Boot 4 starter 自带 jdbc 自动配置 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-session-jdbc</artifactId>
         </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 切片测试注解拆分模块：@WebMvcTest -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 MockMvc + Spring Security 自动装配（传递提供 spring-security-test） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

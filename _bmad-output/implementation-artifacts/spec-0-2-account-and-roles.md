@@ -69,20 +69,20 @@ baseline_commit: 004de5bdce54ec332c96b79c7f6ca0d1cf30f7fa
 
 **Execution:**
 
-- [ ] `lecture-waitlist-backend/pom.xml` -- 新增 `spring-boot-starter-security` + `spring-session-jdbc` -- 引入认证与 JDBC 会话
-- [ ] `.../src/main/resources/application.yml` -- 加 Spring Session JDBC 配置（`store-type: jdbc`、`initialize-schema: never`）-- 会话落 MySQL 且不重复建表
-- [ ] `.../config/SecurityConfig.java` -- `SecurityFilterChain` + `BCryptPasswordEncoder` + 认证/拒绝处理器 -- 规则 14/ADR-008 门禁
-- [ ] `.../domain/User.java` -- user 实体记录（id/username/passwordHash/name/role）-- 映射 `user` 表
-- [ ] `.../mapper/UserMapper.java` + `.../mapper/UserMapper.xml` -- `findByUsername` -- 按 username 查用户
-- [ ] `.../service/UserDetailsServiceImpl.java` -- 加载用户→Spring Security `UserDetails`，`role` 映射 `ROLE_<role>` -- 角色只来自 `user.role`
-- [ ] `.../controller/AuthController.java` -- `POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me` -- JSON 登录/登出/当前用户
-- [ ] `.../controller/AdminController.java` -- `GET /api/admin/health`（admin-only）-- 演示 403 门禁
-- [ ] 前端 `src/views/LoginView.vue` -- 接 `/api/auth/login`，成功按角色跳转，失败显示「用户名或密码错误」
-- [ ] 前端 `src/composables/useAuth.ts` -- 当前用户 reactive 状态 + `me`/`logout` -- 会话状态源
-- [ ] 前端 `src/router/index.ts` -- 加 `/student`、`/admin` 路由 + 全局 `beforeEach` 守卫（未登录→`/login`）
-- [ ] 前端 `src/views/StudentHome.vue` + `AdminHome.vue` -- 占位首页
-- [ ] 前端 `src/App.vue` -- 显示当前用户 + 登出按钮
-- [ ] `.../src/test/java/.../AuthSecurityTest.java` -- 切片/单元测试：密码编码、角色映射、未认证→401、student→admin→403
+- [x] `lecture-waitlist-backend/pom.xml` -- 新增 `spring-boot-starter-security` + `spring-session-jdbc` -- 引入认证与 JDBC 会话
+- [x] `.../src/main/resources/application.yml` -- 加 Spring Session JDBC 配置（`store-type: jdbc`、`initialize-schema: never`）-- 会话落 MySQL 且不重复建表
+- [x] `.../config/SecurityConfig.java` -- `SecurityFilterChain` + `BCryptPasswordEncoder` + 认证/拒绝处理器 -- 规则 14/ADR-008 门禁
+- [x] `.../domain/User.java` -- user 实体记录（id/username/passwordHash/name/role）-- 映射 `user` 表
+- [x] `.../mapper/UserMapper.java` + `.../mapper/UserMapper.xml` -- `findByUsername` -- 按 username 查用户
+- [x] `.../service/UserDetailsServiceImpl.java` -- 加载用户→Spring Security `UserDetails`，`role` 映射 `ROLE_<role>` -- 角色只来自 `user.role`
+- [x] `.../controller/AuthController.java` -- `POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me` -- JSON 登录/登出/当前用户
+- [x] `.../controller/AdminController.java` -- `GET /api/admin/health`（admin-only）-- 演示 403 门禁
+- [x] 前端 `src/views/LoginView.vue` -- 接 `/api/auth/login`，成功按角色跳转，失败显示「用户名或密码错误」
+- [x] 前端 `src/composables/useAuth.ts` -- 当前用户 reactive 状态 + `me`/`logout` -- 会话状态源
+- [x] 前端 `src/router/index.ts` -- 加 `/student`、`/admin` 路由 + 全局 `beforeEach` 守卫（未登录→`/login`）
+- [x] 前端 `src/views/StudentHome.vue` + `AdminHome.vue` -- 占位首页
+- [x] 前端 `src/App.vue` -- 显示当前用户 + 登出按钮
+- [x] `.../src/test/java/.../AuthSecurityTest.java` -- 切片/单元测试：密码编码、角色映射、未认证→401、student→admin→403
 
 **Acceptance Criteria:**
 
@@ -95,6 +95,14 @@ baseline_commit: 004de5bdce54ec332c96b79c7f6ca0d1cf30f7fa
 - Given 检查代码与依赖，when 核查，then 密码为 BCrypt、`username` 唯一、角色仅由 `user.role` 判别、无 JWT/Redis/自助注册入口。
 
 ## Implementation Notes
+
+- 技术栈落地：`spring-boot-starter-security` + `spring-boot-starter-session-jdbc`（Boot 4 starter 自带 jdbc 自动配置；Boot 4.1 已移除 `spring.session.store-type` 属性，按 classpath 自动选型，故 yml 只设 `initialize-schema: never`）。
+- Boot 4 切片测试模块化：`@WebMvcTest` 在 `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest`；MockMvc + security 集成需新增 test 依赖 `spring-boot-webmvc-test` + `spring-boot-security-test`；Jackson 为 Jackson 3（`tools.jackson.databind.ObjectMapper`）。
+- 登录：controller + `AuthenticationManager` 显式 JSON 登录；成功显式 `securityContextRepository.saveContext` 存入 HttpSession（Spring Session JDBC 落 MySQL）；失败统一 `BizException(UNAUTHORIZED, "用户名或密码错误", 401)`。
+- 门禁：`/api/health`、`/api/auth/login`、`/api/auth/logout` permitAll；`/api/admin/**` hasRole(admin)；其余 `/api/**` authenticated；401/403 经 entryPoint/accessDeniedHandler 返回 envelope。
+- 前端 `useAuth` 模块级单例 + 路由 `beforeEach` 守卫；登录成功按 `role` 跳 `/student` 或 `/admin`。
+- 验证：后端 `mvn test` 12 通过（9 AuthSecurityTest + 3 ScaffoldSmokeTest，含登录成功 student/admin、登录失败统一 401、未认证 401、越权 403）；前端 `npm ci && npm run build` ✓。
+- 残余风险：未能在真实 MySQL 上跑 `mvn spring-boot:run` 端到端登录（本机无 `.env`/DB 凭据，3306 开放但常见 root 密码被拒）。V1 `SPRING_SESSION*` 表结构已与 Spring Session 4.1.2 MySQL schema 比对一致；切片测试不含 DB。
 
 ## Spec Change Log
 

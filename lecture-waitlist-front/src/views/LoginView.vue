@@ -1,7 +1,6 @@
 <template>
   <div class="login">
     <h2>登录</h2>
-    <!-- 登录页外壳：表单可见；实际鉴权在 Story F-2 实现 -->
     <form class="login-form" @submit.prevent="onSubmit">
       <label>
         用户名
@@ -11,21 +10,36 @@
         密码
         <input v-model="password" type="password" placeholder="密码" autocomplete="current-password" />
       </label>
-      <button type="submit">登录</button>
+      <button type="submit" :disabled="submitting">{{ submitting ? '登录中…' : '登录' }}</button>
     </form>
-    <p class="hint">（鉴权功能在后续故事 0-2 实现）</p>
+    <p v-if="error" class="error">{{ error }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuth, ApiError } from '@/composables/useAuth'
+
+const router = useRouter()
+const { login } = useAuth()
 
 const username = ref('')
 const password = ref('')
+const error = ref('')
+const submitting = ref(false)
 
-function onSubmit() {
-  // 登录逻辑留待 Story F-2
-  console.log('登录外壳提交：', username.value)
+async function onSubmit() {
+  error.value = ''
+  submitting.value = true
+  try {
+    const current = await login(username.value, password.value)
+    await router.push(current.role === 'admin' ? { name: 'admin' } : { name: 'student' })
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '登录失败，请稍后重试'
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -58,9 +72,13 @@ function onSubmit() {
   color: #fff;
   cursor: pointer;
 }
-.hint {
+.login-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.error {
   margin-top: 12px;
-  color: #9ca3af;
+  color: #dc2626;
   font-size: 13px;
 }
 </style>
