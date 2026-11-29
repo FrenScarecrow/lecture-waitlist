@@ -80,6 +80,13 @@ baseline_commit: c94bca342f53ddd9f1a9748da6044a568f649f67
 
 ## Implementation Notes
 
+- 技术栈落地：Spring Boot 4.1.3 + MyBatis 4.1.0 + Flyway 12.4.0 + Vue 3.5 / Vite 6.4。
+- 关键发现：Spring Boot 4 把 Flyway 自动配置拆为独立模块 `spring-boot-flyway`，仅加 `flyway-core`/`flyway-mysql` 不足以触发迁移——已补 `spring-boot-flyway` 依赖。
+- MySQL 8 连接：`application.yml` 增加 Hikari `allowPublicKeyRetrieval=true` + `useSSL=false`（caching_sha2_password 非 SSL 连接必需），`${DB_URL}` 占位符不变。
+- seed 账号：`admin`/`admin123`、`20260001..3`/`student123`（BCrypt `$2a$10$`，由 Python bcrypt 生成）。
+- 前端产物由 `vite build` 直出 `lecture-waitlist-backend/src/main/resources/static/`（`outDir` + `emptyOutDir: true`）。
+- 验证：前端 `npm ci && npm run build` ✓；后端 `mvn clean package` ✓（3 测试通过，含 BCrypt 匹配）；`java -jar` 启动后 Flyway 成功应用 2 条迁移，6 业务表 + 2 SPRING_SESSION 表 + `uq_registration`/`uq_waitlist` + 3 索引均就位；`/api/health` 返回统一 envelope；首页返回 index.html；4 个 seed 账号入库。
+
 ## Spec Change Log
 
 ## Design Notes

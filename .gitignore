@@ -8,3 +8,5 @@ coverage/
 *.log
 .DS_Store
 !.env.example
+target/
+lecture-waitlist-backend/src/main/resources/static/
