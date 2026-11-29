@@ -48,7 +48,7 @@
 # 故事源文件：_bmad-output/planning-artifacts/epics/epics-lecture-waitlist-2026-11-24/stories/
 
 generated: 11-29-2026 16:43
-last_updated: 11-29-2026 23:42
+last_updated: 11-30-2026 00:41
 project: lecture-waitlist
 project_key: NOKEY
 tracking_system: file-system
@@ -57,7 +57,7 @@ story_location: _bmad-output/implementation-artifacts
 development_status:
   epic-0: in-progress
   0-1-project-scaffold: review
-  0-2-account-and-roles: in-progress
+  0-2-account-and-roles: review
   0-3-student-center: backlog
   epic-0-retrospective: optional
 
