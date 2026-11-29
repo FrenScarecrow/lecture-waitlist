@@ -91,6 +91,18 @@
             <artifactId>spring-boot-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- @MyBatisTest 切片（Mapper 映射/SQL 测试） -->
+        <dependency>
+            <groupId>org.mybatis.spring.boot</groupId>
+            <artifactId>mybatis-spring-boot-starter-test</artifactId>
+            <version>${mybatis-spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

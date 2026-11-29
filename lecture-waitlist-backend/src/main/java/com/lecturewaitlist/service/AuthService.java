@@ -15,6 +15,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,14 +26,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuthService {
 
-    private static final String SESSION_COOKIE_NAME = "SESSION";
-
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
+    private final String sessionCookieName;
 
-    public AuthService(AuthenticationManager authenticationManager) {
+    public AuthService(AuthenticationManager authenticationManager,
+                       @Value("${server.servlet.session.cookie.name:SESSION}") String sessionCookieName) {
         this.authenticationManager = authenticationManager;
+        this.sessionCookieName = sessionCookieName;
     }
 
     public CurrentUser login(String username, String password,
@@ -44,6 +46,8 @@ public class AuthService {
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
             securityContextRepository.saveContext(context, request, response);
+            // 会话固定防护：认证成功后轮换 session id（saveContext 已确保 session 存在）
+            request.changeSessionId();
             return toCurrentUser(authentication);
         } catch (AuthenticationException ex) {
             throw new BizException("UNAUTHORIZED", "用户名或密码错误", HttpStatus.UNAUTHORIZED);
@@ -63,7 +67,7 @@ public class AuthService {
         if (session != null) {
             session.invalidate();
         }
-        Cookie cookie = new Cookie(SESSION_COOKIE_NAME, null);
+        Cookie cookie = new Cookie(sessionCookieName, null);
         cookie.setPath("/");
         cookie.setMaxAge(0);
         cookie.setHttpOnly(true);

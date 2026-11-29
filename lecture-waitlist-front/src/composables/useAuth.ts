@@ -37,15 +37,23 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<ApiEnvel
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const res = await fetch(url, { credentials: 'same-origin', ...init, headers })
-  let body: ApiEnvelope<T>
+  let res: Response
+  try {
+    res = await fetch(url, { credentials: 'same-origin', ...init, headers })
+  } catch {
+    throw new ApiError('NETWORK', '网络错误', 0)
+  }
+  let body: ApiEnvelope<T> | null = null
   try {
     body = (await res.json()) as ApiEnvelope<T>
   } catch {
-    body = { code: 'ERROR', message: '网络错误', data: null as unknown as T }
+    // 非 JSON 响应体：按状态分别处理
   }
   if (!res.ok) {
-    throw new ApiError(body.code ?? 'ERROR', body.message ?? '请求失败', res.status)
+    throw new ApiError(body?.code ?? 'ERROR', body?.message ?? `请求失败（HTTP ${res.status}）`, res.status)
+  }
+  if (body == null) {
+    throw new ApiError('BAD_RESPONSE', '响应解析失败', res.status)
   }
   return body
 }
@@ -57,10 +65,14 @@ async function ensureLoaded(): Promise<void> {
     try {
       const body = await request<CurrentUser>('/api/auth/me')
       user.value = body.data
-    } catch {
-      user.value = null
-    } finally {
       initialized = true
+    } catch (err) {
+      user.value = null
+      if (err instanceof ApiError && err.status === 401) {
+        // 只有明确的未认证才终结探测；网络/服务端瞬时错误留待下次导航重试
+        initialized = true
+      }
+    } finally {
       pending = null
     }
   })()
@@ -80,6 +92,8 @@ async function login(username: string, password: string): Promise<CurrentUser> {
 async function logout(): Promise<void> {
   try {
     await request<void>('/api/auth/logout', { method: 'POST' })
+  } catch {
+    // 登出接口失败不阻断本地登出：前端必须回到登录页
   } finally {
     user.value = null
   }

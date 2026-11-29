@@ -2,7 +2,7 @@
 title: '0-2 账号与角色（F-2）'
 type: 'feature'
 created: '2026-11-29'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -107,6 +107,27 @@ baseline_commit: 004de5bdce54ec332c96b79c7f6ca0d1cf30f7fa
 ## Spec Change Log
 
 ## Review Triage Log
+
+- BH1 认证管线未端到端验证（mock AM + 桩 UDS，未证明 Boot 装配 DaoAuthenticationProvider）— low：Boot 对 UserDetailsService+PasswordEncoder→DaoAuthenticationProvider 的装配是标准自动行为；与 VG3/VG4 同根，补 mapper 测试 + Auth HTTP 切片即可覆盖装配风险。
+- BH2 `/api/auth/*` 未走 MockMvc — low：与 VG4 同一缺陷，见 VG4。
+- BH3 「刷新后会话仍有效」无验证 — low：与 VG1 同一缺陷，见 VG1。
+- BH4 CSRF 禁用 + SameSite=Lax 未显式配置/测试 — false：Spring Session DefaultCookieSerializer 默认 sameSite=Lax，且现代浏览器对无 SameSite 的 cookie 默认按 Lax 处理；简化成立，非缺陷。
+- BH5 useAuth `ensureLoaded` 对瞬时失败也置 `initialized=true` — medium：属实，网络抖动后守卫把已登录用户当未登录、整页刷新前无法恢复。
+- BH6 useAuth `logout` 失败仍清本地态且 `onLogout` 不跳转 — medium：属实，登出失败时服务端会话仍在、本地却显示已登出并卡在受保护页（与 EC1 同根）。
+- BH7 前端无全局 401 处理 — low：0-2 除 `/api/auth/me` 外无受保护 API 调用，暂不触发；加全局拦截属 1.x 范围，拒绝。
+- BH8 AuthService 硬编码 `SESSION` cookie 名 — low：属实但当前无自定义 cookie 名；改为读配置（默认 SESSION）即直接修正。
+- BH9 前端路由/useAuth/LoginView 零测试 — low：0-1 已确立仅后端 JUnit，加前端测试框架属范围外，拒绝。
+- BH10 `request()` JSON 解析失败误报「网络错误」/ OK 时伪造成功 — low：属实；改为解析失败即抛错、非 OK 用状态语义化消息。
+- BH11 单元测试混入 @WebMvcTest 切片 — low：仅测试卫生，无用户可见缺陷，拒绝。
+- BH12 `LoginRequest` 无长度上限 — low：属实；补 @Size（username≤50，password 设上限）。
+- BH13 `UserPrincipal` role 未校验/归一化 — low：role 来自 seed 固定值、无运行时路径引入非法值；加守卫属过度工程，拒绝。
+- VG1 登录会话落库副作用无测试 — medium：`saveContext` 正确但无断言，删掉它登录即不建会话仍全绿；补「登录后 getSession + SPRING_SECURITY_CONTEXT」断言。
+- VG2 登出无测试 — medium：logout 正确但无断言；补「会话失效 + SESSION cookie max-age=0」断言。
+- VG3 `UserMapper.findByUsername` SQL/映射从未执行 — medium：全测试桩掉 mapper，SQL 列映射或 mapper-locations 错误会漏发；补 H2 @MyBatisTest。
+- VG4 `/api/auth/*` HTTP 契约未测 — medium：login/logout/me 未走 MockMvc；补 @WebMvcTest(AuthController) 切片（200/401 envelope、me、logout）。
+- EC1 fetch 网络异常未捕获 → logout reject → 卡页 — medium：与 BH6 同一缺陷，见 BH6。
+- EC2 登录未轮换会话 ID（session fixation）— medium：手动 authenticate+saveContext 未调 changeSessionId/SessionAuthenticationStrategy；补登录成功后 `request.changeSessionId()`。
+- EC3 「store-type: jdbc」claim 与实际 yml 不符 — false：Boot 4.1 已移除 store-type、按 classpath 自动选型，Implementation Notes 已记录该偏差；修复只需改 spec 文案，按规则拒绝。
 
 ## Design Notes
 

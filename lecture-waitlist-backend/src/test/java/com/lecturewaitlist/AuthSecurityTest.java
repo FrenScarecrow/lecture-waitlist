@@ -1,47 +1,51 @@
 package com.lecturewaitlist;
 
-import tools.jackson.databind.ObjectMapper;
+import com.lecturewaitlist.common.BizException;
 import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AdminController;
+import com.lecturewaitlist.domain.CurrentUser;
 import com.lecturewaitlist.domain.User;
 import com.lecturewaitlist.mapper.UserMapper;
+import com.lecturewaitlist.service.AuthService;
 import com.lecturewaitlist.service.UserDetailsServiceImpl;
 import com.lecturewaitlist.service.UserPrincipal;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import com.lecturewaitlist.common.BizException;
-import com.lecturewaitlist.domain.CurrentUser;
-import com.lecturewaitlist.service.AuthService;
-import org.junit.jupiter.api.AfterEach;
-import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * 0-2 认证与鉴权测试。
@@ -128,7 +132,7 @@ class AuthSecurityTest {
         Authentication auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
         Mockito.when(manager.authenticate(Mockito.any())).thenReturn(auth);
 
-        AuthService service = new AuthService(manager);
+        AuthService service = new AuthService(manager, "SESSION");
         CurrentUser result = service.login("20260001", "student123",
                 new MockHttpServletRequest(), new MockHttpServletResponse());
 
@@ -144,7 +148,7 @@ class AuthSecurityTest {
         Authentication auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
         Mockito.when(manager.authenticate(Mockito.any())).thenReturn(auth);
 
-        AuthService service = new AuthService(manager);
+        AuthService service = new AuthService(manager, "SESSION");
         CurrentUser result = service.login("admin", "admin123",
                 new MockHttpServletRequest(), new MockHttpServletResponse());
 
@@ -158,13 +162,56 @@ class AuthSecurityTest {
         Mockito.when(manager.authenticate(Mockito.any()))
                 .thenThrow(new BadCredentialsException("bad credentials"));
 
-        AuthService service = new AuthService(manager);
+        AuthService service = new AuthService(manager, "SESSION");
         BizException ex = assertThrows(BizException.class, () -> service.login("x", "wrong",
                 new MockHttpServletRequest(), new MockHttpServletResponse()));
 
         assertEquals("UNAUTHORIZED", ex.getCode());
         assertEquals("用户名或密码错误", ex.getMessage());
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatus());
+    }
+
+    @Test
+    void loginStoresSecurityContextInSession() {
+        UserPrincipal principal = new UserPrincipal(2L, "20260001", "hash", "学生一", "student");
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                principal, null, principal.getAuthorities());
+        AuthenticationManager authenticationManager = Mockito.mock(AuthenticationManager.class);
+        Mockito.when(authenticationManager.authenticate(any())).thenReturn(authentication);
+
+        AuthService service = new AuthService(authenticationManager, "SESSION");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        CurrentUser result = service.login("20260001", "student123", request, response);
+
+        assertEquals("20260001", result.username());
+        assertEquals("student", result.role());
+        MockHttpSession session = (MockHttpSession) request.getSession(false);
+        assertNotNull(session);
+        Object attribute = session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertTrue(attribute instanceof SecurityContext);
+        SecurityContext context = (SecurityContext) attribute;
+        assertTrue(context.getAuthentication().getPrincipal() instanceof UserPrincipal);
+        assertEquals("20260001", ((UserPrincipal) context.getAuthentication().getPrincipal()).username());
+    }
+
+    @Test
+    void logoutInvalidatesSessionAndClearsCookie() {
+        AuthenticationManager authenticationManager = Mockito.mock(AuthenticationManager.class);
+        AuthService service = new AuthService(authenticationManager, "SESSION");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockHttpSession session = new MockHttpSession();
+        request.setSession(session);
+
+        service.logout(request, response);
+
+        assertTrue(session.isInvalid());
+        Cookie cookie = response.getCookie("SESSION");
+        assertNotNull(cookie);
+        assertEquals(0, cookie.getMaxAge());
+        assertEquals("/", cookie.getPath());
     }
 
     private static User user(Long id, String username, String passwordHash, String name, String role) {
