@@ -3,7 +3,7 @@ title: 讲座报名与候补系统 — 架构决策记录 (architecture.md)
 status: final
 created: 2026-11-22
 updated: 2026-11-23
-stack: Vue 3 + Spring Boot 4 + MyBatis + MySQL 8.4 + Java 21
+stack: Vue 3 + Spring Boot 4 + MyBatis + MySQL 8.0+（开发环境 8.0.19，部署目标 8.4 LTS）+ Java 21
 ---
 
 # 架构决策记录（ADR）

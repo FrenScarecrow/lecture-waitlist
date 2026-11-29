@@ -19,7 +19,7 @@ companion: architecture.md
 | 持久层 | MyBatis（XML Mapper）+ Flyway 迁移 | 以 `pom.xml` 锁定 |
 | 认证 / 会话 | Spring Security + Spring Session JDBC | 同上 |
 | 密码哈希 | BCrypt（`BCryptPasswordEncoder`） | 同上 |
-| 数据库 | MySQL | 8.4 LTS |
+| 数据库 | MySQL | 8.0+（开发环境 8.0.19，部署目标 8.4 LTS） |
 | 前端 | Vue 3 + Vite + TypeScript | Vue 3.5.x |
 | 构建 | Maven（后端）+ npm/Vite（前端） | Maven 3.9.x |
 
