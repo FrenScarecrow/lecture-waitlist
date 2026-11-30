@@ -152,6 +152,22 @@ class LectureCancelControllerTest {
     }
 
     @Test
+    void cancelAfterDeadlineReturns409EvenWhenNotRegistered() throws Exception {
+        // 取消优先级：窗口校验先于未报名（删 0 行），截止后未报名也应 409 而非 404。
+        Lecture lecture = lecture(
+                Instant.parse("2026-11-30T09:00:00Z"),
+                Instant.parse("2026-12-01T07:59:59Z"),
+                5);
+        when(lectureMapper.lockLectureById(7L)).thenReturn(lecture);
+
+        mockMvc.perform(post("/api/lectures/7/cancel").with(studentAuth()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REG_WINDOW_CLOSED"));
+
+        verify(registrationMapper, never()).deleteByLectureAndStudent(any(), any());
+    }
+
+    @Test
     void cancelDeadlineExactlyAtNowReturns409RegWindowClosed() throws Exception {
         Lecture lecture = lecture(
                 Instant.parse("2026-11-30T09:00:00Z"),

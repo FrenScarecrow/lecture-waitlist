@@ -160,10 +160,10 @@ public class LectureService {
 
         // 取消窗口与报名一致：reg_open_at ≤ now < reg_deadline；reg_open_at 为空表示发布即开放（无下限）。
         if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
-            throw new BizException("REG_WINDOW_CLOSED", "报名尚未开始", HttpStatus.CONFLICT);
+            throw new BizException("REG_WINDOW_CLOSED", "取消报名尚未开始", HttpStatus.CONFLICT);
         }
         if (!now.isBefore(lecture.getRegDeadline())) {
-            throw new BizException("REG_WINDOW_CLOSED", "报名已截止", HttpStatus.CONFLICT);
+            throw new BizException("REG_WINDOW_CLOSED", "取消报名已截止", HttpStatus.CONFLICT);
         }
 
         int deleted = registrationMapper.deleteByLectureAndStudent(lectureId, studentId);

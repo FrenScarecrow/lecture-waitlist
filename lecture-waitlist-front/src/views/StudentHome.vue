@@ -218,9 +218,6 @@ function regStatusLabel(row: LectureItem): string {
 }
 
 function regStatusClass(row: LectureItem): string {
-  if (row.registered) {
-    return 'availability open'
-  }
   return `availability ${regStatus(row).state}`
 }
 

@@ -35,3 +35,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-register-lecture.md`
   summary: 为 `StudentHome.vue` 报名按钮/门禁/刷新补前端组件测试。
   evidence: 前端无测试框架，D-010 已确立「仅后端 JUnit、前端测试框架属范围外」；报名 UI 交互目前无自动化覆盖。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
+  summary: 补取消报名并发测试（两个并发取消同一报名 → 一个 200、一个 404，取消 vs 报名竞态）。
+  evidence: FOR UPDATE 序列化已由 1-3 注册并发测试证明、取消复用同锁，0 行→404 已测；专门取消并发测试价值低，等 2-2 补位接入时一并做取消+补位并发。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
+  summary: 为 `StudentHome.vue` 的 `registered` 显示与取消报名交互补前端组件测试。
+  evidence: 无前端测试框架，D-010 已确立范围外；「报名/取消报名」切换与「已报名」状态目前无自动化覆盖。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
+  summary: 取消按钮/报名按钮的可用状态改为后端权威时间，避免前端 `Date.now()` 偏差。
+  evidence: 与 1-2 已 defer 的「客户端时钟/后端权威 now」同源；单机部署偏差可忽略。

@@ -2,7 +2,7 @@
 title: '1-4 取消报名'
 type: 'feature'
 created: '2026-11-30'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -88,9 +88,28 @@ baseline_commit: 79ef50e20cbc3008fb85227a271484b813c81487
 
 ## Implementation Notes
 
+- 实现完成，9 项任务全绿。后端 `mvn clean package` 全量通过（新增 `LectureCancelControllerTest` 13 / `LectureMapperTest` 10 / `RegistrationMapperTest` 4，0 失败）；前端 `npm run build` 成功。
+- `cancelRegistration()`：`lockLectureById`（FOR UPDATE，第一条 SQL）→ 404 → 窗口校验（`REG_WINDOW_CLOSED`）→ `deleteByLectureAndStudent`（0 行 → 404 `NOT_FOUND`）；不调 `promoteOne()`（补位属 2-2）。
+- `list(studentId)` 增 `registered` 派生（`MAX(CASE WHEN r.student_id = #{studentId} THEN 1 ELSE 0 END)`），前端据此切换「报名/取消报名」与「已报名」状态。
+- 评审（step-04）patch 修复 4 项：已报名但窗口关闭改 neutral 样式（不再绿色 open）；取消专属文案「取消报名尚未开始/已截止」；多讲座 `registered` 作用域测试；取消优先级（窗口先于未报名）测试 pin。
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+- BH1/EC2 已报名但窗口关闭仍标绿色「open」— low：`regStatusLabel/Class` 在窗口判断前先返回「已报名」+ green open，截止后仍显示绿色可操作；修复为 registered 且窗口非 open 时用 neutral/closed 样式。
+- BH2 取消复用报名文案「报名尚未开始/已截止」— low：取消被拒却说「报名…」，措辞不匹配；修复为取消专属文案（如「取消报名尚未开始/已截止」）。
+- BH3 取消无并发测试 — low：FOR UPDATE 序列化已由 1-3 注册并发测试证明，取消复用同锁、0 行→404 已测；专门取消并发测试价值低，defer。
+- BH4 `registered` mapper 测试只单讲座 — low：无「多讲座、仅报名其中一场」用例，可能漏检 `MAX` 未按 GROUP BY 作用域；补多讲座混合报名断言。
+- BH5 取消测试未用 `UserMapper` mock 与噪声字段 — low：无害且与 1-3 既有切片模式一致，reject。
+- BH6 admin 列表 `registered` 恒 false — low：admin 不报名、false 正确，无害，reject。
+- BH7 `principalId` 的 UNAUTHORIZED 分支不可达 — low：SecurityConfig 保证已认证，防御性分支与 `AuthService.currentUser` 一致，reject。
+- BH8 取消按钮用前端 `Date.now()` — low：与 1-2 已 defer 的「客户端时钟/后端权威 now」同源，defer。
+- BH9 `registered` 无 undefined 兜底 — low：后端恒返回该字段，兜底属过度防御，reject。
+- BH10 取消「窗口 vs 存在」优先级未 pin — low：当前窗口优先（与报名一致），未报名+截止后返回 409 而非 404；补测试 pin 该优先级并在 I/O 矩阵注明。
+- BH11 取消测试只断言 `$.code` 不断言 `$.message` — low：具体文案断言脆弱、价值低，reject。
+- EC1 单 `cancellingId` 被首次完成清空 — low：并发点击少见且仅视觉，reject。
+- VG1/VG2 前端 `registered` 显示与取消交互无自动化测试 — low：无前端测试框架，按 D-010 属范围外，defer。
 
 ## Design Notes
 

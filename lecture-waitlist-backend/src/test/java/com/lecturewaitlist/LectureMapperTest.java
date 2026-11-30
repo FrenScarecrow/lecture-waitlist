@@ -156,6 +156,27 @@ class LectureMapperTest {
     }
 
     @Test
+    void findNotEndedWithRemainingScopesRegisteredPerLecture() {
+        Lecture a = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        Lecture b = lecture("编译原理", "2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", 10);
+        lectureMapper.insert(a);
+        lectureMapper.insert(b);
+        insertRegistration(a.getId(), 1L);
+        insertRegistration(a.getId(), 2L);
+        insertRegistration(b.getId(), 1L);
+
+        // 当前学生 2L 只报名了讲座 a；registered 必须按 GROUP BY 的每场讲座独立派生。
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), 2L);
+
+        assertEquals(2, items.size());
+        assertEquals(a.getId(), items.get(0).getId());
+        assertTrue(items.get(0).isRegistered());
+        assertEquals(b.getId(), items.get(1).getId());
+        assertFalse(items.get(1).isRegistered());
+    }
+
+    @Test
     void findNotEndedWithRemainingFullLectureHasZeroRemaining() {
         Lecture lecture = lecture("满员讲座", "2026-12-07T08:00:00Z", "2026-12-07T10:00:00Z", 3);
         lectureMapper.insert(lecture);
