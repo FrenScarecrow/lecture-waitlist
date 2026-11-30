@@ -14,7 +14,7 @@ inputDocuments:
 本文档把 PRD 的功能需求（FR-1…FR-14）、跨特性非功能需求（NFR-1…NFR-4）与架构决策（ADR-001…ADR-011）及 project-context 的 20 条硬性实现规则，拆解为 3 个业务史诗（共 12 条业务故事）+ 3 条支撑故事（工程脚手架、账号与角色、学生个人中心），供 Developer 直接实施。
 
 - **产品核心**：并发正确性（不超卖、不双占）+ 候补状态机（按序、幂等、可审计）。
-- **技术栈**：Vue 3 + Spring Boot 4 + MyBatis + MySQL 8.4 + Java 21（ADR-001…ADR-003）。
+- **技术栈**：Vue 3 + Spring Boot 4 + MyBatis + MySQL 8.0+（开发 8.0.19 / 目标 8.4 LTS） + Java 21（ADR-001…ADR-003）。
 - **输出结构**：本文件为索引（需求清单、覆盖图、史诗列表）；每条故事一个独立文件，见 `stories/` 目录。
 
 ## Requirements Inventory
@@ -47,7 +47,7 @@ inputDocuments:
 
 技术约束（来自 architecture.md 与 project-context.md，影响实现与验收）：
 
-- 技术栈固定：Vue 3 + Vite + TypeScript；Spring Boot 4 + MyBatis（XML）+ MySQL 8.4 + Java 21（ADR-001/002/003）。
+- 技术栈固定：Vue 3 + Vite + TypeScript；Spring Boot 4 + MyBatis（XML）+ MySQL 8.0+（开发 8.0.19 / 目标 8.4 LTS） + Java 21（ADR-001/002/003）。
 - 绿场工程结构：`lecture-waitlist-front/` + `lecture-waitlist-backend/` 两独立工程，构建期前端产物复制进后端 `static/`，运行态单 jar 同源（ADR-001）。
 - 三层架构 + 事务边界：Controller（取参/校验）→ Service（业务/事务/锁）→ Mapper（SQL），依赖只向下（ADR-002，规则 1/2）。
 - 硬删除 + 普通 UNIQUE + 审计表留痕：取消/补位消费/退出/清空一律硬删除；`UNIQUE(lecture_id, student_id)` 防双占；历史靠 `audit_log`（ADR-004，规则 9）。
