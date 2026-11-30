@@ -47,3 +47,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
   summary: 取消按钮/报名按钮的可用状态改为后端权威时间，避免前端 `Date.now()` 偏差。
   evidence: 与 1-2 已 defer 的「客户端时钟/后端权威 now」同源；单机部署偏差可忽略。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-1-join-waitlist.md`
+  summary: 报名/候补互斥——`register()` 与 `joinWaitlist()` 双向校验（已报名不可候补、已候补不可直报）。
+  evidence: `joinWaitlist` 已补「已报名→ALREADY_REGISTERED」；反向（已候补学生遇空位直报）属 2-2 补位接入语义，届时由 `promoteOne()` 保证互斥并清理候补行。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-1-join-waitlist.md`
+  summary: 让测试 schema 的 `waitlist_entry` 补 UNIQUE(lecture_id, student_id) 与 `DATETIME(6)`，与 V1 一致。
+  evidence: 与既有「测试 DDL 与 V1 漂移」同源；当前 UNIQUE/DATETIME(6) 不影响 waitlisted 派生与顺序号测试，但长期存在漂移风险。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-1-join-waitlist.md`
+  summary: 列表持久展示候补顺序号（`waitlistSeq`），而非仅 join 成功的 toast。
+  evidence: join 响应已返回顺序号、toast 满足「可见」；刷新后列表仅显示「已候补」无位置，持久展示需列表查询增加 per-student 顺序号。

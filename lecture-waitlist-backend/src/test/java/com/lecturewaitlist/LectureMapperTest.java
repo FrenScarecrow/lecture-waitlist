@@ -191,6 +191,63 @@ class LectureMapperTest {
     }
 
     @Test
+    void findNotEndedWithRemainingDerivesWaitlistedForCurrentStudent() {
+        Lecture lecture = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        lectureMapper.insert(lecture);
+        insertWaitlistEntry(lecture.getId(), 2L);
+        insertWaitlistEntry(lecture.getId(), 3L);
+
+        List<LectureListItem> waitlisted = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), 2L);
+        assertEquals(1, waitlisted.size());
+        assertTrue(waitlisted.get(0).isWaitlisted());
+
+        List<LectureListItem> notWaitlisted = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), 99L);
+        assertEquals(1, notWaitlisted.size());
+        assertFalse(notWaitlisted.get(0).isWaitlisted());
+    }
+
+    @Test
+    void findNotEndedWithRemainingDoesNotInflateRemainingByWaitlistRows() {
+        // 标量子查询重构：waitlist_entry 行不参与 COUNT(registration)，余量不应被候补行放大/污染（避免笛卡尔积）。
+        Lecture lecture = lecture("满员讲座", "2026-12-07T08:00:00Z", "2026-12-07T10:00:00Z", 3);
+        lectureMapper.insert(lecture);
+        insertRegistration(lecture.getId(), 1L);
+        insertRegistration(lecture.getId(), 2L);
+        insertRegistration(lecture.getId(), 3L);
+        insertWaitlistEntry(lecture.getId(), 4L);
+        insertWaitlistEntry(lecture.getId(), 5L);
+
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
+
+        assertEquals(1, items.size());
+        assertEquals(0, items.get(0).getRemaining());
+        assertFalse(items.get(0).isWaitlisted());
+    }
+
+    @Test
+    void findNotEndedWithRemainingScopesWaitlistedPerLecture() {
+        Lecture a = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        Lecture b = lecture("编译原理", "2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", 10);
+        lectureMapper.insert(a);
+        lectureMapper.insert(b);
+        insertWaitlistEntry(a.getId(), 2L);
+        insertWaitlistEntry(b.getId(), 1L);
+
+        // 当前学生 2L 只候补了讲座 a；waitlisted 必须按每场讲座独立派生。
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), 2L);
+
+        assertEquals(2, items.size());
+        assertEquals(a.getId(), items.get(0).getId());
+        assertTrue(items.get(0).isWaitlisted());
+        assertEquals(b.getId(), items.get(1).getId());
+        assertFalse(items.get(1).isWaitlisted());
+    }
+
+    @Test
     void findNotEndedWithRemainingFiltersEndedLectures() {
         Lecture ended = lecture("已结束讲座", "2026-11-01T08:00:00Z", "2026-11-01T10:00:00Z", 10);
         Lecture future = lecture("未结束讲座", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
@@ -240,6 +297,14 @@ class LectureMapperTest {
         jdbc.update("INSERT INTO `registration` " +
                         "(`lecture_id`, `student_id`, `source`, `registered_at`, `first_entered_at`) " +
                         "VALUES (?, ?, 'direct', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                lectureId, studentId);
+    }
+
+    private void insertWaitlistEntry(Long lectureId, Long studentId) {
+        JdbcTemplate jdbc = jdbc();
+        jdbc.update("INSERT INTO `waitlist_entry` " +
+                        "(`lecture_id`, `student_id`, `cohort`, `sort_ts`, `joined_at`) " +
+                        "VALUES (?, ?, 'normal', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 lectureId, studentId);
     }
 

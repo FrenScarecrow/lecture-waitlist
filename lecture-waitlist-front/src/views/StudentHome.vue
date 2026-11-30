@@ -73,6 +73,13 @@
                 :loading="cancellingId === row.id"
                 @click="cancel(row)"
               >取消报名</el-button>
+              <el-button
+                v-else-if="canJoinWaitlist(row)"
+                type="primary"
+                size="small"
+                :loading="joiningId === row.id"
+                @click="joinWaitlist(row)"
+              >加入候补</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -102,6 +109,7 @@ interface LectureItem {
   remaining: number
   status: '已发布' | '已开始'
   registered: boolean
+  waitlisted: boolean
 }
 
 const lectures = ref<LectureItem[]>([])
@@ -109,6 +117,7 @@ const loading = ref(false)
 const error = ref('')
 const registeringId = ref<number | null>(null)
 const cancellingId = ref<number | null>(null)
+const joiningId = ref<number | null>(null)
 
 async function loadLectures() {
   loading.value = true
@@ -161,6 +170,25 @@ async function cancel(row: LectureItem) {
   }
 }
 
+async function joinWaitlist(row: LectureItem) {
+  joiningId.value = row.id
+  try {
+    const body = await request<number>(`/api/lectures/${row.id}/join-waitlist`, { method: 'POST' })
+    ElMessage.success(`已加入候补 · 第 ${body.data} 位`)
+  } catch (e) {
+    ElMessage.error(e instanceof ApiError ? e.message : '加入候补失败，请稍后重试')
+  } finally {
+    joiningId.value = null
+  }
+
+  // 加入后刷新列表以更新「已候补」标记（失败提示优先于刷新错误区）。
+  try {
+    await loadLectures()
+  } catch {
+    // loadLectures 已内部捕获并置 error，这里只做兜底
+  }
+}
+
 // 报名中且有余量且未报名才显示报名按钮（业务边界判断由后端兜底，前端只做展示态派生）。
 function canRegister(row: LectureItem): boolean {
   return !row.registered && regStatus(row).state === 'open' && row.remaining > 0
@@ -169,6 +197,11 @@ function canRegister(row: LectureItem): boolean {
 // 已报名且在报名窗口内才显示取消按钮（取消窗口与报名一致）。
 function canCancel(row: LectureItem): boolean {
   return row.registered && regStatus(row).state === 'open'
+}
+
+// 满员且未报名且未候补且窗口内才显示「加入候补」（满员/窗口/查重由后端兜底，前端只做展示态派生）。
+function canJoinWaitlist(row: LectureItem): boolean {
+  return !row.registered && !row.waitlisted && regStatus(row).state === 'open' && row.remaining <= 0
 }
 
 // 规则 7：展示层转 Asia/Shanghai；业务边界判断由后端完成，前端只做展示态派生。
@@ -214,10 +247,16 @@ function regStatusLabel(row: LectureItem): string {
   if (row.registered) {
     return '已报名'
   }
+  if (row.waitlisted) {
+    return '已候补'
+  }
   return regStatus(row).label
 }
 
 function regStatusClass(row: LectureItem): string {
+  if (row.waitlisted && !row.registered) {
+    return 'availability waitlisted'
+  }
   return `availability ${regStatus(row).state}`
 }
 
@@ -308,6 +347,10 @@ onMounted(loadLectures)
 .availability.pending,
 .availability.closed {
   color: #8a8fa3;
+}
+
+.availability.waitlisted {
+  color: #d97706;
 }
 
 @media (max-width: 640px) {

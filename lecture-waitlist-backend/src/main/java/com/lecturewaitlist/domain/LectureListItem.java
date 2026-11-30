@@ -6,6 +6,7 @@ import java.time.Instant;
  * 1-2 讲座列表响应 DTO（envelope.data 元素）。
  * 时间一律 UTC（规则 7）；{@code remaining} 由 SQL 派生（{@code capacity − COUNT(registration)}，规则 6），
  * {@code registered} 由 SQL 派生（当前学生是否已报名，1-4 取消报名），
+ * {@code waitlisted} 由 SQL 派生（当前学生是否已候补，2-1 加入候补），
  * {@code status} 由 service 读时按 {@code start_at}/{@code end_at} 派生（ADR-011），不落库。
  */
 public class LectureListItem {
@@ -23,6 +24,7 @@ public class LectureListItem {
     private Integer remaining;
     private String status;
     private boolean registered;
+    private boolean waitlisted;
 
     public Long getId() {
         return id;
@@ -126,5 +128,13 @@ public class LectureListItem {
 
     public void setRegistered(boolean registered) {
         this.registered = registered;
+    }
+
+    public boolean isWaitlisted() {
+        return waitlisted;
+    }
+
+    public void setWaitlisted(boolean waitlisted) {
+        this.waitlisted = waitlisted;
     }
 }

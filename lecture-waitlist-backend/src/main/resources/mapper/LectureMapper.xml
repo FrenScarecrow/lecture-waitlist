@@ -26,14 +26,25 @@
             l.location,
             l.speaker,
             l.type,
-            (GREATEST(0, l.capacity - COUNT(r.id))) AS remaining,
-            (MAX(CASE WHEN r.student_id = #{studentId} THEN 1 ELSE 0 END)) AS registered
+            GREATEST(0, l.capacity - (
+                SELECT COUNT(*)
+                FROM `registration` r
+                WHERE r.lecture_id = l.id
+            )) AS remaining,
+            (CASE WHEN EXISTS (
+                SELECT 1
+                FROM `registration` r
+                WHERE r.lecture_id = l.id
+                  AND r.student_id = #{studentId}
+            ) THEN 1 ELSE 0 END) AS registered,
+            (CASE WHEN EXISTS (
+                SELECT 1
+                FROM `waitlist_entry` w
+                WHERE w.lecture_id = l.id
+                  AND w.student_id = #{studentId}
+            ) THEN 1 ELSE 0 END) AS waitlisted
         FROM `lecture` l
-        LEFT JOIN `registration` r ON r.lecture_id = l.id
         WHERE l.end_at &gt; #{now}
-        GROUP BY
-            l.id, l.title, l.start_at, l.end_at, l.capacity,
-            l.reg_open_at, l.reg_deadline, l.location, l.speaker, l.type
         ORDER BY l.start_at ASC
     </select>
 

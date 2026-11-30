@@ -7,6 +7,7 @@ import com.lecturewaitlist.domain.Registration;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
+import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserPrincipal;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,9 @@ class LectureRegisterControllerTest {
 
     @MockitoBean
     private RegistrationMapper registrationMapper;
+
+    @MockitoBean
+    private WaitlistMapper waitlistMapper;
 
     @MockitoBean
     private UserMapper userMapper;

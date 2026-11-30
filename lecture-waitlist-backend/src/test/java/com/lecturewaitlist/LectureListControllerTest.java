@@ -6,6 +6,7 @@ import com.lecturewaitlist.domain.LectureListItem;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
+import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserPrincipal;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,9 @@ class LectureListControllerTest {
     private RegistrationMapper registrationMapper;
 
     @MockitoBean
+    private WaitlistMapper waitlistMapper;
+
+    @MockitoBean
     private UserMapper userMapper;
 
     @Test
@@ -76,7 +80,25 @@ class LectureListControllerTest {
                 .andExpect(jsonPath("$.data[0].remaining").value(7))
                 .andExpect(jsonPath("$.data[0].status").value("已发布"))
                 .andExpect(jsonPath("$.data[0].regOpenAt").value("2026-12-01T00:00:00Z"))
-                .andExpect(jsonPath("$.data[0].regDeadline").value("2026-12-05T07:30:00Z"));
+                .andExpect(jsonPath("$.data[0].regDeadline").value("2026-12-05T07:30:00Z"))
+                .andExpect(jsonPath("$.data[0].waitlisted").value(false));
+
+        verify(lectureMapper).findNotEndedWithRemaining(NOW, STUDENT_ID);
+    }
+
+    @Test
+    void listExposesWaitlistedTrueForCurrentStudent() throws Exception {
+        LectureListItem item = item(
+                Instant.parse("2026-12-05T08:00:00Z"),
+                Instant.parse("2026-12-05T10:00:00Z"),
+                10, 0);
+        item.setWaitlisted(true);
+        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class), any(Long.class))).thenReturn(List.of(item));
+
+        mockMvc.perform(get("/api/lectures")
+                        .with(studentAuth()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].waitlisted").value(true));
 
         verify(lectureMapper).findNotEndedWithRemaining(NOW, STUDENT_ID);
     }
@@ -168,6 +190,7 @@ class LectureListControllerTest {
         item.setRegOpenAt(Instant.parse("2026-12-01T00:00:00Z"));
         item.setRegDeadline(Instant.parse("2026-12-05T07:30:00Z"));
         item.setRemaining(remaining);
+        item.setWaitlisted(false);
         return item;
     }
 

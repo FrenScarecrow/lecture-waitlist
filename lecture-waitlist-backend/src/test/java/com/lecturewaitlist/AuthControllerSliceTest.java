@@ -5,6 +5,7 @@ import com.lecturewaitlist.controller.AuthController;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
+import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.AuthService;
 import com.lecturewaitlist.service.UserPrincipal;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,9 @@ class AuthControllerSliceTest {
 
     @MockitoBean
     private RegistrationMapper registrationMapper;
+
+    @MockitoBean
+    private WaitlistMapper waitlistMapper;
 
     @Test
     void loginSuccessReturns200AndCurrentUser() throws Exception {

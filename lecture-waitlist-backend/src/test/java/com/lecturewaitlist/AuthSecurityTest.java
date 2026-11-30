@@ -8,6 +8,7 @@ import com.lecturewaitlist.domain.User;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
+import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.AuthService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserDetailsServiceImpl;
@@ -70,6 +71,9 @@ class AuthSecurityTest {
 
     @MockitoBean
     private RegistrationMapper registrationMapper;
+
+    @MockitoBean
+    private WaitlistMapper waitlistMapper;
 
     @MockitoBean
     private LectureService lectureService;
