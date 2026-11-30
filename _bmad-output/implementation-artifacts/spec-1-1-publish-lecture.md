@@ -28,9 +28,9 @@ baseline_commit: bf3dd145ef72b6d4215b5e1a5b6171fac334b2fb
 - 时间一律按 UTC 存储、边界比较用 UTC（规则 7）；`created_at`/派生截止用注入的 `Clock`（UTC）。
 - 接口落在 `POST /api/admin/lectures`（`/api/admin/**` 已 hasRole(admin) 门禁）；前端只经 `/api/**` 调后端（规则 15）。
 - 校验失败返回 `VALIDATION_ERROR`（422）并提示具体字段（规则 8）。
-- 拒绝条件：容量 ≤ 0 提示「容量」；结束时间 ≤ 开始时间提示「结束时间」；报名开始时间 ≤ 当前时间、或报名窗口不足 30 分钟（`reg_open_at > reg_deadline − 30min`）提示「报名开始时间」；必填项缺失提示对应字段。
+- 拒绝条件：容量 ≤ 0 提示「容量」；结束时间 ≤ 开始时间提示「结束时间」；报名开始时间 < 当前时间、或报名窗口不足 30 分钟（`reg_open_at > reg_deadline − 30min`）提示「报名开始时间」；必填项缺失提示对应字段。
 - 讲座时间：`end_at > start_at`（结束时间必须晚于开始时间，无 30 分钟要求）。
-- 报名时间：`reg_open_at` 为空 → 默认当前时间（= 发布时间 `created_at`，发布即开放报名）；非空时须满足 `now < reg_open_at ≤ reg_deadline − 30min`（报名开始时间晚于当前时间，且报名结束时间至少晚于报名开始时间 30 分钟）。
+- 报名时间：`reg_open_at` 为空 → 默认当前时间（= 发布时间 `created_at`，发布即开放报名）；非空时须满足 `now ≤ reg_open_at ≤ reg_deadline − 30min`（报名开始时间不早于当前时间，且报名结束时间至少晚于报名开始时间 30 分钟）。
 - 标题/开始时间/结束时间/容量必填；地点/主讲人/类型可选。
 
 **Never:**
@@ -47,7 +47,7 @@ baseline_commit: bf3dd145ef72b6d4215b5e1a5b6171fac334b2fb
 | 发布成功（报名立即开放） | title/start/end/capacity，reg_open 空，可选字段可空 | 200，写 `lecture`：`reg_deadline=start−30min`、`created_at=now`、`reg_open_at=now`（默认当前时间），返回讲座 | N/A |
 | 发布成功（未来开放报名） | reg_open_at 满足 `now < reg_open_at ≤ reg_deadline − 30min` | 200，`reg_open_at` 存 UTC，报名窗口未到 | N/A |
 | 容量非法 | capacity ≤ 0 | 422 `VALIDATION_ERROR`，提示「容量」 | Bean Validation |
-| 报名开始不晚于当前时间 | reg_open_at ≤ now（非空） | 422 `VALIDATION_ERROR`，提示「报名开始时间」 | Service 校验 |
+| 报名开始早于当前时间 | reg_open_at < now（非空） | 422 `VALIDATION_ERROR`，提示「报名开始时间」 | Service 校验 |
 | 报名窗口不足 30 分钟 | reg_open_at > reg_deadline − 30min | 422 `VALIDATION_ERROR`，提示「报名开始时间」 | Service 校验 |
 | 结束时间不晚于开始时间 | end_at ≤ start_at | 422 `VALIDATION_ERROR`，提示「结束时间」 | Service 校验 |
 | 必填缺失 | title/start/end/capacity 任一缺失 | 422 `VALIDATION_ERROR`，提示对应字段 | Bean Validation |
@@ -89,7 +89,7 @@ baseline_commit: bf3dd145ef72b6d4215b5e1a5b6171fac334b2fb
 
 - Given admin 会话 + 合法字段（reg_open 空），when `POST /api/admin/lectures`，then 200 创建讲座，`reg_deadline = start−30min`、`created_at = now(UTC)`、`reg_open_at = now(UTC)`（默认当前时间）。
 - Given `capacity ≤ 0`，when 提交，then 422 `VALIDATION_ERROR` 且 message 提示「容量」。
-- Given `reg_open_at`（非空）≤ 当前时间，when 提交，then 422 `VALIDATION_ERROR` 且 message 提示「报名开始时间」。
+- Given `reg_open_at`（非空）< 当前时间，when 提交，then 422 `VALIDATION_ERROR` 且 message 提示「报名开始时间」。
 - Given `reg_open_at > reg_deadline − 30min`（报名窗口不足 30 分钟），when 提交，then 422 `VALIDATION_ERROR` 且 message 提示「报名开始时间」。
 - Given `end_at ≤ start_at`，when 提交，then 422 `VALIDATION_ERROR` 且 message 提示「结束时间」。
 - Given student 会话，when `POST /api/admin/lectures`，then 403 `FORBIDDEN`。
@@ -104,6 +104,7 @@ baseline_commit: bf3dd145ef72b6d4215b5e1a5b6171fac334b2fb
 - 残余风险：未对真实 MySQL 跑 `mvn spring-boot:run` 端到端（本机无 DB 凭据）；HTTP 契约由 `@WebMvcTest` 覆盖、SQL 映射由 H2 `@MybatisTest` 覆盖，但 Flyway + Spring Session JDBC + MySQL 全链路未实测（与 0-2 相同的环境限制）。
 - 评审（step-04）patch 修复 4 项：`UtcInstantTypeHandler` 静态 `Calendar` 改为每次调用新建（线程安全）；`GlobalExceptionHandler` 补 `HttpMessageNotReadableException` → 400 `VALIDATION_ERROR` envelope（规则 8）；`LectureService` 可选字段 trim + 空串置 null；`LectureControllerTest` 补边界通过/必填 null/完整 200 响应断言。全量 `mvn clean package` 现 40 测试通过（LectureControllerTest 9→18），0 失败。
 - 后置补充（用户要求）：报名开始时间留空由「存 NULL」改为「默认当前时间（= 发布时间）」，`LectureService` 在空时赋 `regOpenAt = now`；同步更新 frozen 块、I/O 矩阵、AC、`CreateLectureRequest` 注释与 `LectureControllerTest`（空时断言 `reg_open_at == now`）。
+- 后置补充：报名开始时间校验由「> 当前时间」放宽为「≥ 当前时间」（允许等于当前时间）；`LectureService` 改为 `isBefore(now)` 才拒绝，`LectureControllerTest` 增 `regOpenAtExactlyNowIsAccepted`、`regOpenAtBeforeNowReturns422`。
 
 ## Spec Change Log
 

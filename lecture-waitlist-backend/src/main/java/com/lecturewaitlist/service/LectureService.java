@@ -44,8 +44,8 @@ public class LectureService {
 
         Instant regOpenAt = request.regOpenAt();
         if (regOpenAt != null) {
-            if (!regOpenAt.isAfter(now)) {
-                throw new BizException("VALIDATION_ERROR", "报名开始时间必须晚于当前时间", HttpStatus.UNPROCESSABLE_ENTITY);
+            if (regOpenAt.isBefore(now)) {
+                throw new BizException("VALIDATION_ERROR", "报名开始时间不能早于当前时间", HttpStatus.UNPROCESSABLE_ENTITY);
             }
             if (regOpenAt.isAfter(regDeadline.minus(MIN_REG_WINDOW))) {
                 throw new BizException("VALIDATION_ERROR", "报名开始时间太晚，报名窗口不足 30 分钟", HttpStatus.UNPROCESSABLE_ENTITY);

@@ -145,9 +145,9 @@ class LectureControllerTest {
     }
 
     @Test
-    void regOpenAtNotAfterNowReturns422() throws Exception {
+    void regOpenAtBeforeNowReturns422() throws Exception {
         String body = """
-                {"title":"数据库原理","startAt":"2026-12-05T00:00:00Z","endAt":"2026-12-05T02:00:00Z","capacity":120,"regOpenAt":"2026-12-01T08:00:00Z"}
+                {"title":"数据库原理","startAt":"2026-12-05T00:00:00Z","endAt":"2026-12-05T02:00:00Z","capacity":120,"regOpenAt":"2026-12-01T07:59:59Z"}
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
@@ -209,6 +209,15 @@ class LectureControllerTest {
         // regDeadline = 2026-12-04T23:30:00Z；边界 = regDeadline − 30min = 23:00:00Z
         postAsAdmin("""
                 {"title":"数据库原理","startAt":"2026-12-05T00:00:00Z","endAt":"2026-12-05T02:00:00Z","capacity":120,"regOpenAt":"2026-12-04T23:00:00Z"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("OK"));
+    }
+
+    @Test
+    void regOpenAtExactlyNowIsAccepted() throws Exception {
+        postAsAdmin("""
+                {"title":"数据库原理","startAt":"2026-12-05T00:00:00Z","endAt":"2026-12-05T02:00:00Z","capacity":120,"regOpenAt":"2026-12-01T08:00:00Z"}
                 """)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OK"));
