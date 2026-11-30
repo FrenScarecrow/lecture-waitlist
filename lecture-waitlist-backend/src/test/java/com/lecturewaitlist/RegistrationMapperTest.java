@@ -87,6 +87,24 @@ class RegistrationMapperTest {
         assertEquals(0, registrationMapper.countByLectureAndStudent(3L, 101L));
     }
 
+    @Test
+    void deleteByLectureAndStudentDeletesExactRowAndReturnsAffectedCount() {
+        insertRegistration(1L, 101L);
+        insertRegistration(1L, 102L);
+        insertRegistration(2L, 101L);
+
+        assertEquals(1, registrationMapper.deleteByLectureAndStudent(1L, 101L));
+        // 已删除，再次删除影响 0 行
+        assertEquals(0, registrationMapper.deleteByLectureAndStudent(1L, 101L));
+        // 讲座/学生不匹配影响 0 行
+        assertEquals(0, registrationMapper.deleteByLectureAndStudent(1L, 999L));
+        assertEquals(0, registrationMapper.deleteByLectureAndStudent(3L, 101L));
+
+        // 其余行不受影响
+        assertEquals(1, registrationMapper.countByLecture(1L));
+        assertEquals(1, registrationMapper.countByLecture(2L));
+    }
+
     private void insertRegistration(Long lectureId, Long studentId) {
         Registration registration = registration(lectureId, studentId, "direct",
                 Instant.parse("2026-12-01T08:00:00Z"), Instant.parse("2026-12-01T08:00:00Z"));

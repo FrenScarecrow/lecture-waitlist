@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 1-2 学生端讲座列表 / 1-3 报名（规则 1：Controller 只取参/校验/调 Service/返回）。
- * 落在 {@code /api/**}；报名接口由 SecurityConfig 限定 hasRole("student")（规则 14）。
+ * 1-2 学生端讲座列表 / 1-3 报名 / 1-4 取消报名（规则 1：Controller 只取参/校验/调 Service/返回）。
+ * 落在 {@code /api/**}；报名/取消接口由 SecurityConfig 限定 hasRole("student")（规则 14）。
  */
 @RestController
 @RequestMapping("/api/lectures")
@@ -30,17 +30,28 @@ public class LectureController {
     }
 
     @GetMapping
-    public ApiResponse<List<LectureListItem>> list() {
-        return ApiResponse.ok(lectureService.list());
+    public ApiResponse<List<LectureListItem>> list(Authentication authentication) {
+        // 列表增返回 registered（当前学生是否已报名），需当前用户 id（1-4）。
+        return ApiResponse.ok(lectureService.list(principalId(authentication)));
     }
 
     @PostMapping("/{id}/register")
     public ApiResponse<Void> register(@PathVariable("id") Long id, Authentication authentication) {
-        // 学生身份从 session 解析（规则 14）；SecurityConfig 保证此处 principal 为已认证学生。
+        lectureService.register(id, principalId(authentication));
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ApiResponse<Void> cancel(@PathVariable("id") Long id, Authentication authentication) {
+        lectureService.cancelRegistration(id, principalId(authentication));
+        return ApiResponse.ok();
+    }
+
+    private static Long principalId(Authentication authentication) {
+        // 学生身份从 session 解析（规则 14）；SecurityConfig 保证此处 principal 为已认证用户。
         if (authentication == null || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
             throw new BizException("UNAUTHORIZED", "未认证或会话已失效", HttpStatus.UNAUTHORIZED);
         }
-        lectureService.register(id, principal.id());
-        return ApiResponse.ok();
+        return principal.id();
     }
 }

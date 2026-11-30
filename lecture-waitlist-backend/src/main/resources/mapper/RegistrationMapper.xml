@@ -24,4 +24,11 @@
           AND `student_id` = #{studentId}
     </select>
 
+    <delete id="deleteByLectureAndStudent">
+        DELETE
+        FROM `registration`
+        WHERE `lecture_id` = #{lectureId}
+          AND `student_id` = #{studentId}
+    </delete>
+
 </mapper>

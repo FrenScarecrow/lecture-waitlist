@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Import(LectureMapperTest.DataSourceConfig.class)
 @Sql(scripts = "/lecturemapper-schema.sql")
 class LectureMapperTest {
+
+    private static final long STUDENT_ID = 42L;
 
     @Autowired
     private LectureMapper lectureMapper;
@@ -113,7 +116,7 @@ class LectureMapperTest {
         insertRegistration(lecture.getId(), 2L);
         insertRegistration(lecture.getId(), 3L);
 
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
 
         assertEquals(1, items.size());
         LectureListItem item = items.get(0);
@@ -127,10 +130,29 @@ class LectureMapperTest {
         Lecture lecture = lecture("编译原理", "2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", 50);
         lectureMapper.insert(lecture);
 
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
 
         assertEquals(1, items.size());
         assertEquals(50, items.get(0).getRemaining());
+        assertFalse(items.get(0).isRegistered());
+    }
+
+    @Test
+    void findNotEndedWithRemainingDerivesRegisteredForCurrentStudent() {
+        Lecture lecture = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        lectureMapper.insert(lecture);
+        insertRegistration(lecture.getId(), 1L);
+        insertRegistration(lecture.getId(), 2L);
+
+        List<LectureListItem> registered = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), 2L);
+        assertEquals(1, registered.size());
+        assertTrue(registered.get(0).isRegistered());
+
+        List<LectureListItem> notRegistered = lectureMapper.findNotEndedWithRemaining(
+                Instant.parse("2026-12-01T08:00:00Z"), 99L);
+        assertEquals(1, notRegistered.size());
+        assertFalse(notRegistered.get(0).isRegistered());
     }
 
     @Test
@@ -141,7 +163,7 @@ class LectureMapperTest {
         insertRegistration(lecture.getId(), 2L);
         insertRegistration(lecture.getId(), 3L);
 
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
 
         assertEquals(1, items.size());
         assertEquals(0, items.get(0).getRemaining());
@@ -154,7 +176,7 @@ class LectureMapperTest {
         lectureMapper.insert(ended);
         lectureMapper.insert(future);
 
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
 
         assertEquals(1, items.size());
         assertEquals(future.getId(), items.get(0).getId());
@@ -167,7 +189,7 @@ class LectureMapperTest {
         lectureMapper.insert(boundary);
         lectureMapper.insert(future);
 
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
 
         assertEquals(1, items.size());
         assertEquals(future.getId(), items.get(0).getId());
@@ -175,7 +197,7 @@ class LectureMapperTest {
 
     @Test
     void findNotEndedWithRemainingReturnsEmptyWhenNoLectures() {
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"), STUDENT_ID);
 
         assertTrue(items.isEmpty());
     }

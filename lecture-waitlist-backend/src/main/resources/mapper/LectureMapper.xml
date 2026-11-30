@@ -26,7 +26,8 @@
             l.location,
             l.speaker,
             l.type,
-            (GREATEST(0, l.capacity - COUNT(r.id))) AS remaining
+            (GREATEST(0, l.capacity - COUNT(r.id))) AS remaining,
+            (MAX(CASE WHEN r.student_id = #{studentId} THEN 1 ELSE 0 END)) AS registered
         FROM `lecture` l
         LEFT JOIN `registration` r ON r.lecture_id = l.id
         WHERE l.end_at &gt; #{now}

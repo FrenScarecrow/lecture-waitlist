@@ -16,9 +16,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -42,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LectureListControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-12-01T08:00:00Z");
+    private static final long STUDENT_ID = 2L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -61,10 +65,10 @@ class LectureListControllerTest {
                 Instant.parse("2026-12-05T08:00:00Z"),
                 Instant.parse("2026-12-05T10:00:00Z"),
                 10, 7);
-        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class))).thenReturn(List.of(item));
+        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class), any(Long.class))).thenReturn(List.of(item));
 
         mockMvc.perform(get("/api/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("20260001").roles("student")))
+                        .with(studentAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OK"))
                 .andExpect(jsonPath("$.data[0].id").value(1))
@@ -74,7 +78,7 @@ class LectureListControllerTest {
                 .andExpect(jsonPath("$.data[0].regOpenAt").value("2026-12-01T00:00:00Z"))
                 .andExpect(jsonPath("$.data[0].regDeadline").value("2026-12-05T07:30:00Z"));
 
-        verify(lectureMapper).findNotEndedWithRemaining(NOW);
+        verify(lectureMapper).findNotEndedWithRemaining(NOW, STUDENT_ID);
     }
 
     @Test
@@ -83,14 +87,14 @@ class LectureListControllerTest {
                 Instant.parse("2026-12-01T07:00:00Z"),
                 Instant.parse("2026-12-01T10:00:00Z"),
                 10, 5);
-        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class))).thenReturn(List.of(item));
+        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class), any(Long.class))).thenReturn(List.of(item));
 
         mockMvc.perform(get("/api/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("20260001").roles("student")))
+                        .with(studentAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status").value("已开始"));
 
-        verify(lectureMapper).findNotEndedWithRemaining(NOW);
+        verify(lectureMapper).findNotEndedWithRemaining(NOW, STUDENT_ID);
     }
 
     @Test
@@ -99,38 +103,38 @@ class LectureListControllerTest {
                 NOW,
                 Instant.parse("2026-12-01T10:00:00Z"),
                 10, 5);
-        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class))).thenReturn(List.of(item));
+        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class), any(Long.class))).thenReturn(List.of(item));
 
         mockMvc.perform(get("/api/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("20260001").roles("student")))
+                        .with(studentAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status").value("已开始"));
     }
 
     @Test
     void listReturnsEmptyArrayWhenNoLectures() throws Exception {
-        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class))).thenReturn(List.of());
+        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class), any(Long.class))).thenReturn(List.of());
 
         mockMvc.perform(get("/api/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("20260001").roles("student")))
+                        .with(studentAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OK"))
                 .andExpect(jsonPath("$.data").isArray())
                 .andExpect(jsonPath("$.data").isEmpty());
 
-        verify(lectureMapper).findNotEndedWithRemaining(NOW);
+        verify(lectureMapper).findNotEndedWithRemaining(NOW, STUDENT_ID);
     }
 
     @Test
     void adminCanAccessLectureList() throws Exception {
-        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class))).thenReturn(List.of());
+        when(lectureMapper.findNotEndedWithRemaining(any(Instant.class), any(Long.class))).thenReturn(List.of());
 
         mockMvc.perform(get("/api/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin")))
+                        .with(adminAuth()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OK"));
 
-        verify(lectureMapper).findNotEndedWithRemaining(NOW);
+        verify(lectureMapper).findNotEndedWithRemaining(NOW, 1L);
     }
 
     @Test
@@ -138,6 +142,20 @@ class LectureListControllerTest {
         mockMvc.perform(get("/api/lectures"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    private RequestPostProcessor studentAuth() {
+        UserPrincipal principal = new UserPrincipal(STUDENT_ID, "20260001", "unused", "学生一", "student");
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_student")));
+        return SecurityMockMvcRequestPostProcessors.authentication(authentication);
+    }
+
+    private RequestPostProcessor adminAuth() {
+        UserPrincipal principal = new UserPrincipal(1L, "admin", "unused", "助教", "admin");
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_admin")));
+        return SecurityMockMvcRequestPostProcessors.authentication(authentication);
     }
 
     private LectureListItem item(Instant startAt, Instant endAt, int capacity, int remaining) {

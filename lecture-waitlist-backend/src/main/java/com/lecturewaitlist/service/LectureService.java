@@ -22,6 +22,7 @@ import java.util.List;
  * 以注入的 {@link Clock}（UTC）写 {@code created_at}，insert 并返回。
  * 列表（1-2）：只读查未结束讲座，余量由 SQL 派生，状态读时按 {@code start_at}/{@code end_at} 派生（ADR-011）。
  * 报名（1-3）：写事务第一步锁 {@code lecture} 行后校验窗口/查重/容量，再写 {@code registration}。
+ * 取消报名（1-4）：写事务第一步锁 {@code lecture} 行后校验窗口，硬删除该学生的 {@code registration} 行释放名额。
  * 规则 2：写操作在 {@code @Transactional} 内完成；规则 19：时间经 {@link Clock}，禁止直接 now()。
  */
 @Service
@@ -84,11 +85,12 @@ public class LectureService {
 
     /**
      * 只读列表（规则 2：只读请求不加事务）。
-     * 列表 SQL 已过滤 {@code end_at > now}，故 status 只可能是「已发布」或「已开始」。
+     * 列表 SQL 已过滤 {@code end_at > now}，故 status 只可能是「已发布」或「已开始」；
+     * {@code registered} 由 SQL 按当前学生 id 派生（1-4）。
      */
-    public List<LectureListItem> list() {
+    public List<LectureListItem> list(Long studentId) {
         Instant now = clock.instant();
-        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(now);
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(now, studentId);
         for (LectureListItem item : items) {
             item.setStatus(deriveStatus(item, now));
         }
@@ -138,6 +140,35 @@ public class LectureService {
             registrationMapper.insert(registration);
         } catch (DuplicateKeyException e) {
             throw new BizException("ALREADY_REGISTERED", "已报名该讲座", HttpStatus.CONFLICT);
+        }
+    }
+
+    /**
+     * 取消报名（1-4）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、硬删除该学生的报名行（ADR-004）。
+     * 删 0 行 = 未报名 → 404；讲座不存在（锁行返回空）→ 404；窗口外 → 409 {@code REG_WINDOW_CLOSED}。
+     * 本故事只释放名额，不调用 {@code promoteOne()}（补位属 2-2，届时在同一事务内接入）。
+     */
+    @Transactional
+    public void cancelRegistration(Long lectureId, Long studentId) {
+        Instant now = clock.instant();
+
+        // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行。
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+        if (lecture == null) {
+            throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
+        }
+
+        // 取消窗口与报名一致：reg_open_at ≤ now < reg_deadline；reg_open_at 为空表示发布即开放（无下限）。
+        if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
+            throw new BizException("REG_WINDOW_CLOSED", "报名尚未开始", HttpStatus.CONFLICT);
+        }
+        if (!now.isBefore(lecture.getRegDeadline())) {
+            throw new BizException("REG_WINDOW_CLOSED", "报名已截止", HttpStatus.CONFLICT);
+        }
+
+        int deleted = registrationMapper.deleteByLectureAndStudent(lectureId, studentId);
+        if (deleted == 0) {
+            throw new BizException("NOT_FOUND", "未报名该讲座", HttpStatus.NOT_FOUND);
         }
     }
 

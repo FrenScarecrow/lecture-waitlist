@@ -16,4 +16,9 @@ public interface RegistrationMapper {
     int countByLecture(@Param("lectureId") Long lectureId);
 
     int countByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
+
+    /**
+     * 硬删除该学生某场讲座的报名行（1-4 取消报名，ADR-004），返回影响行数（0 = 未报名）。
+     */
+    int deleteByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
 }

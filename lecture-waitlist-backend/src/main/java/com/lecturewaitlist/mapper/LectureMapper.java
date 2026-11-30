@@ -3,6 +3,7 @@ package com.lecturewaitlist.mapper;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -17,10 +18,11 @@ public interface LectureMapper {
     int insert(Lecture lecture);
 
     /**
-     * 查未结束（{@code end_at > now}）讲座，余量 = {@code capacity − COUNT(registration)}（规则 6）。
-     * {@code status} 由 service 读时派生，SQL 只负责过滤与派生余量。
+     * 查未结束（{@code end_at > now}）讲座，余量 = {@code capacity − COUNT(registration)}（规则 6）；
+     * {@code registered} 由 {@code MAX(CASE WHEN r.student_id = #{studentId} …)} 派生（1-4 当前学生是否已报名）。
+     * {@code status} 由 service 读时派生，SQL 只负责过滤与派生余量/报名标记。
      */
-    List<LectureListItem> findNotEndedWithRemaining(Instant now);
+    List<LectureListItem> findNotEndedWithRemaining(@Param("now") Instant now, @Param("studentId") Long studentId);
 
     /**
      * 写事务第一步锁 {@code lecture} 行（规则 3/17）：{@code SELECT ... FOR UPDATE} 是当前读，

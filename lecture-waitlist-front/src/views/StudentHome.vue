@@ -57,7 +57,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="110" fixed="right">
+          <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button
                 v-if="canRegister(row)"
@@ -66,6 +66,13 @@
                 :loading="registeringId === row.id"
                 @click="register(row)"
               >报名</el-button>
+              <el-button
+                v-else-if="canCancel(row)"
+                type="warning"
+                size="small"
+                :loading="cancellingId === row.id"
+                @click="cancel(row)"
+              >取消报名</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -94,12 +101,14 @@ interface LectureItem {
   type?: string | null
   remaining: number
   status: '已发布' | '已开始'
+  registered: boolean
 }
 
 const lectures = ref<LectureItem[]>([])
 const loading = ref(false)
 const error = ref('')
 const registeringId = ref<number | null>(null)
+const cancellingId = ref<number | null>(null)
 
 async function loadLectures() {
   loading.value = true
@@ -133,9 +142,33 @@ async function register(row: LectureItem) {
   }
 }
 
-// 报名中且有余量才显示报名按钮（业务边界判断由后端兜底，前端只做展示态派生）。
+async function cancel(row: LectureItem) {
+  cancellingId.value = row.id
+  try {
+    await request<void>(`/api/lectures/${row.id}/cancel`, { method: 'POST' })
+    ElMessage.success('已取消报名')
+  } catch (e) {
+    ElMessage.error(e instanceof ApiError ? e.message : '取消失败，请稍后重试')
+  } finally {
+    cancellingId.value = null
+  }
+
+  // 取消后刷新列表以更新余量与按钮（失败提示优先于刷新错误区）。
+  try {
+    await loadLectures()
+  } catch {
+    // loadLectures 已内部捕获并置 error，这里只做兜底
+  }
+}
+
+// 报名中且有余量且未报名才显示报名按钮（业务边界判断由后端兜底，前端只做展示态派生）。
 function canRegister(row: LectureItem): boolean {
-  return regStatus(row).state === 'open' && row.remaining > 0
+  return !row.registered && regStatus(row).state === 'open' && row.remaining > 0
+}
+
+// 已报名且在报名窗口内才显示取消按钮（取消窗口与报名一致）。
+function canCancel(row: LectureItem): boolean {
+  return row.registered && regStatus(row).state === 'open'
 }
 
 // 规则 7：展示层转 Asia/Shanghai；业务边界判断由后端完成，前端只做展示态派生。
@@ -178,10 +211,16 @@ function regStatus(row: LectureItem): { label: string; state: RegStatusState } {
 }
 
 function regStatusLabel(row: LectureItem): string {
+  if (row.registered) {
+    return '已报名'
+  }
   return regStatus(row).label
 }
 
 function regStatusClass(row: LectureItem): string {
+  if (row.registered) {
+    return 'availability open'
+  }
   return `availability ${regStatus(row).state}`
 }
 
