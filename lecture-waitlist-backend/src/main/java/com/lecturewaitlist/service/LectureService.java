@@ -4,7 +4,10 @@ import com.lecturewaitlist.common.BizException;
 import com.lecturewaitlist.controller.CreateLectureRequest;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
+import com.lecturewaitlist.domain.Registration;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.RegistrationMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +21,7 @@ import java.util.List;
  * 发布讲座（1-1）：校验业务规则，派生 {@code reg_deadline = start_at − 30min}，
  * 以注入的 {@link Clock}（UTC）写 {@code created_at}，insert 并返回。
  * 列表（1-2）：只读查未结束讲座，余量由 SQL 派生，状态读时按 {@code start_at}/{@code end_at} 派生（ADR-011）。
+ * 报名（1-3）：写事务第一步锁 {@code lecture} 行后校验窗口/查重/容量，再写 {@code registration}。
  * 规则 2：写操作在 {@code @Transactional} 内完成；规则 19：时间经 {@link Clock}，禁止直接 now()。
  */
 @Service
@@ -29,10 +33,12 @@ public class LectureService {
     private static final String STATUS_STARTED = "已开始";
 
     private final LectureMapper lectureMapper;
+    private final RegistrationMapper registrationMapper;
     private final Clock clock;
 
-    public LectureService(LectureMapper lectureMapper, Clock clock) {
+    public LectureService(LectureMapper lectureMapper, RegistrationMapper registrationMapper, Clock clock) {
         this.lectureMapper = lectureMapper;
+        this.registrationMapper = registrationMapper;
         this.clock = clock;
     }
 
@@ -87,6 +93,52 @@ public class LectureService {
             item.setStatus(deriveStatus(item, now));
         }
         return items;
+    }
+
+    /**
+     * 报名讲座（1-3）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、查重、计数容量、写行。
+     * 时间一律 UTC（规则 7）；{@code source='direct'}、{@code first_entered_at = registered_at = now}（ADR-004）。
+     * {@code DuplicateKeyException} 兜底映射为 {@code ALREADY_REGISTERED}（规则 8），唯一约束是并发最后防线（规则 9）。
+     */
+    @Transactional
+    public void register(Long lectureId, Long studentId) {
+        Instant now = clock.instant();
+
+        // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行，之后才允许 COUNT / 查重 / 写报名。
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+        if (lecture == null) {
+            throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
+        }
+
+        // 报名窗口：reg_open_at ≤ now < reg_deadline；reg_open_at 为空表示发布即开放（无下限）。
+        if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
+            throw new BizException("REG_WINDOW_CLOSED", "报名尚未开始", HttpStatus.CONFLICT);
+        }
+        if (!now.isBefore(lecture.getRegDeadline())) {
+            throw new BizException("REG_WINDOW_CLOSED", "报名已截止", HttpStatus.CONFLICT);
+        }
+
+        // 查重优先于满员（避免「已报名但满员」误报满员）；唯一约束仍兜底。
+        if (registrationMapper.countByLectureAndStudent(lectureId, studentId) > 0) {
+            throw new BizException("ALREADY_REGISTERED", "已报名该讲座", HttpStatus.CONFLICT);
+        }
+
+        if (registrationMapper.countByLecture(lectureId) >= lecture.getCapacity()) {
+            throw new BizException("LECTURE_FULL", "讲座已满", HttpStatus.CONFLICT);
+        }
+
+        Registration registration = new Registration();
+        registration.setLectureId(lectureId);
+        registration.setStudentId(studentId);
+        registration.setSource("direct");
+        registration.setRegisteredAt(now);
+        registration.setFirstEnteredAt(now);
+
+        try {
+            registrationMapper.insert(registration);
+        } catch (DuplicateKeyException e) {
+            throw new BizException("ALREADY_REGISTERED", "已报名该讲座", HttpStatus.CONFLICT);
+        }
     }
 
     private static String deriveStatus(LectureListItem item, Instant now) {

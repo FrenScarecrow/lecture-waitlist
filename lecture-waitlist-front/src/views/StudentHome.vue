@@ -56,6 +56,18 @@
               <span :class="regStatusClass(row)">{{ regStatusLabel(row) }}</span>
             </template>
           </el-table-column>
+
+          <el-table-column label="操作" width="110" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                v-if="canRegister(row)"
+                type="primary"
+                size="small"
+                :loading="registeringId === row.id"
+                @click="register(row)"
+              >报名</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </template>
     </div>
@@ -64,7 +76,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElButton, ElTable, ElTableColumn, ElTag } from 'element-plus'
+import { ElButton, ElMessage, ElTable, ElTableColumn, ElTag } from 'element-plus'
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
 import { request, ApiError } from '@/composables/useAuth'
@@ -87,6 +99,7 @@ interface LectureItem {
 const lectures = ref<LectureItem[]>([])
 const loading = ref(false)
 const error = ref('')
+const registeringId = ref<number | null>(null)
 
 async function loadLectures() {
   loading.value = true
@@ -99,6 +112,30 @@ async function loadLectures() {
   } finally {
     loading.value = false
   }
+}
+
+async function register(row: LectureItem) {
+  registeringId.value = row.id
+  try {
+    await request<void>(`/api/lectures/${row.id}/register`, { method: 'POST' })
+    ElMessage.success('报名成功')
+  } catch (e) {
+    ElMessage.error(e instanceof ApiError ? e.message : '报名失败，请稍后重试')
+  } finally {
+    registeringId.value = null
+  }
+
+  // 刷新失败不得覆盖上面的报名成功提示；列表加载错误由 loadLectures 的 error 区展示。
+  try {
+    await loadLectures()
+  } catch {
+    // loadLectures 已内部捕获并置 error，这里只做兜底
+  }
+}
+
+// 报名中且有余量才显示报名按钮（业务边界判断由后端兜底，前端只做展示态派生）。
+function canRegister(row: LectureItem): boolean {
+  return regStatus(row).state === 'open' && row.remaining > 0
 }
 
 // 规则 7：展示层转 Asia/Shanghai；业务边界判断由后端完成，前端只做展示态派生。

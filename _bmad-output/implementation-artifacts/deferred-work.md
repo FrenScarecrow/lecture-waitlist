@@ -23,3 +23,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-browse-list-availability.md`
   summary: 让 `lecturemapper-schema.sql` 的 `registration` 表与 V1 一致（补 UNIQUE/index/DATETIME(6)）。
   evidence: 与 1-1 已 defer 的「测试 DDL 与 V1 迁移漂移」同源；当前省略 UNIQUE/index/DATETIME(6) 不影响 COUNT/LEFT JOIN 测试结果，但长期存在漂移风险。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-register-lecture.md`
+  summary: 列表返回「当前学生是否已报名」字段，前端据此把按钮改为「已报名」而非可点击的「报名」。
+  evidence: 报名接口的 409 toast 已能提示重复，但前置展示需后端列表增加 per-student 已报名标记，属跨接口改动。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-register-lecture.md`
+  summary: 让测试 `registration` schema 的 `registered_at`/`first_entered_at` 用 `DATETIME(6)` 与 V1 一致。
+  evidence: 与既有的「测试 DDL 与 V1 漂移」同源；当前只整秒时间戳、无业务读回，微秒精度未验证。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-register-lecture.md`
+  summary: 为 `StudentHome.vue` 报名按钮/门禁/刷新补前端组件测试。
+  evidence: 前端无测试框架，D-010 已确立「仅后端 JUnit、前端测试框架属范围外」；报名 UI 交互目前无自动化覆盖。

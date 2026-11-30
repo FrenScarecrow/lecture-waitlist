@@ -36,4 +36,11 @@
         ORDER BY l.start_at ASC
     </select>
 
+    <select id="lockLectureById" resultType="com.lecturewaitlist.domain.Lecture">
+        SELECT *
+        FROM `lecture`
+        WHERE `id` = #{id}
+        FOR UPDATE
+    </select>
+
 </mapper>

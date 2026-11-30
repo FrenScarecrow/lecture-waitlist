@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lecturewaitlist.mapper.RegistrationMapper">
+
+    <insert id="insert" parameterType="com.lecturewaitlist.domain.Registration"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `registration`
+            (`lecture_id`, `student_id`, `source`, `registered_at`, `first_entered_at`)
+        VALUES
+            (#{lectureId}, #{studentId}, #{source}, #{registeredAt}, #{firstEnteredAt})
+    </insert>
+
+    <select id="countByLecture" resultType="int">
+        SELECT COUNT(*)
+        FROM `registration`
+        WHERE `lecture_id` = #{lectureId}
+    </select>
+
+    <select id="countByLectureAndStudent" resultType="int">
+        SELECT COUNT(*)
+        FROM `registration`
+        WHERE `lecture_id` = #{lectureId}
+          AND `student_id` = #{studentId}
+    </select>
+
+</mapper>

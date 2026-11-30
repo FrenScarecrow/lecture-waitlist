@@ -4,6 +4,7 @@ import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AdminController;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserPrincipal;
@@ -53,6 +54,9 @@ class LectureControllerTest {
 
     @MockitoBean
     private LectureMapper lectureMapper;
+
+    @MockitoBean
+    private RegistrationMapper registrationMapper;
 
     @MockitoBean
     private UserMapper userMapper;
