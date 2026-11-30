@@ -43,6 +43,7 @@
 #   2. 实验 A 预留两条冲刺 2 故事（3.1 容量调整、2.4 退出候补与截止清空），不得提前实现。
 #   3. 第 4 周最后一天不排开发，用于 bmad-retrospective 与度量表。
 #   4. 状态变更（backlog/in-progress/review/done）每次单独提交（git commit）。
+#   5. 0-1、0-2 完成后，先做 1.1–1.4、2.1–2.2，再回到 0-3。
 #
 # 故事键映射：规划中的 F-1/F-2/F-3 支撑故事映射为 0-1/0-2/0-3（跟踪语法要求 N-M 数字键）。
 # 故事源文件：_bmad-output/planning-artifacts/epics/epics-lecture-waitlist-2026-11-24/stories/
