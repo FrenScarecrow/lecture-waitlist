@@ -14,21 +14,30 @@
 
       <template v-else>
         <el-table :data="lectures" class="lecture-table" empty-text="暂无讲座">
-          <el-table-column label="讲座" min-width="220">
+          <el-table-column label="讲座" min-width="200">
             <template #default="{ row }">
               <div class="lecture-title">{{ row.title }}</div>
-              <div v-if="meta(row)" class="lecture-meta">{{ meta(row) }}</div>
+              <div v-if="row.type" class="lecture-meta">{{ row.type }}</div>
             </template>
           </el-table-column>
 
-          <el-table-column label="时间" min-width="210">
-            <template #default="{ row }">
-              <div>{{ formatShanghai(row.startAt) }}</div>
-              <div class="lecture-meta">至 {{ formatShanghai(row.endAt) }}</div>
-            </template>
+          <el-table-column label="开始时间" min-width="150">
+            <template #default="{ row }">{{ formatShanghai(row.startAt) }}</template>
           </el-table-column>
 
-          <el-table-column label="状态" width="100">
+          <el-table-column label="结束时间" min-width="150">
+            <template #default="{ row }">{{ formatShanghai(row.endAt) }}</template>
+          </el-table-column>
+
+          <el-table-column label="地点" min-width="120">
+            <template #default="{ row }">{{ row.location || '—' }}</template>
+          </el-table-column>
+
+          <el-table-column label="主讲人" min-width="100">
+            <template #default="{ row }">{{ row.speaker || '—' }}</template>
+          </el-table-column>
+
+          <el-table-column label="状态" width="90">
             <template #default="{ row }">
               <el-tag :type="row.status === '已开始' ? 'success' : 'info'" disable-transitions>
                 {{ row.status }}
@@ -36,7 +45,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="名额" width="190">
+          <el-table-column label="余量" min-width="210">
             <template #default="{ row }">
               <span :class="availabilityClass(row)">{{ availabilityLabel(row) }}</span>
             </template>
@@ -86,10 +95,6 @@ async function loadLectures() {
   }
 }
 
-function meta(row: LectureItem): string {
-  return [row.speaker, row.type, row.location].filter(Boolean).join(' · ')
-}
-
 // 规则 7：展示层转 Asia/Shanghai；业务边界判断由后端完成，前端只做展示态派生。
 const shanghaiDateTime = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
@@ -118,7 +123,7 @@ function availability(row: LectureItem): Availability {
   const regDeadline = new Date(row.regDeadline).getTime()
 
   if (regOpen !== null && now < regOpen) {
-    return { label: `报名未开始 · ${formatShanghai(row.regOpenAt!)} 开放`, state: 'pending' }
+    return { label: `报名未开始 · 剩余 ${row.remaining} 人 · ${formatShanghai(row.regOpenAt!)} 开放`, state: 'pending' }
   }
   if (now >= regDeadline) {
     return { label: '报名已截止', state: 'closed' }

@@ -27,7 +27,7 @@ baseline_commit: 0027368c7bfeba7f72123268d44b0a74b4ac5f03
 - 余量 `remaining = capacity − COUNT(registration)`，用 `LEFT JOIN registration` + `COUNT` 派生，不落冗余计数列（规则 6）。
 - 状态读时派生（ADR-011）：已发布 = `now < start_at`；已开始 = `start_at ≤ now < end_at`；已结束 = `now ≥ end_at`。列表只返回未结束（`now < end_at`），已结束不进入列表（FR-4）。
 - 时间一律 UTC 存储、读时边界比较用 UTC（规则 7）；`now` 用注入的 `Clock`（UTC），展示层转 Asia/Shanghai。
-- 前端展示三态（由返回的 `reg_open_at`/`reg_deadline`/`remaining` 派生）：`now < reg_open_at` → 「报名未开始 / X 点开放」；`reg_open_at ≤ now < reg_deadline` → 「剩余 N 人」（`remaining > 0`）或「已满」（`remaining = 0`）；`now ≥ reg_deadline` → 「报名已截止」。报名未开始/已截止不可报名由 1-3 强制，1-2 只负责展示。
+- 前端展示三态（由返回的 `reg_open_at`/`reg_deadline`/`remaining` 派生）：`now < reg_open_at` → 「报名未开始 · 剩余 N 人 · X 点开放」；`reg_open_at ≤ now < reg_deadline` → 「剩余 N 人」（`remaining > 0`）或「已满」（`remaining = 0`）；`now ≥ reg_deadline` → 「报名已截止」。报名未开始/已截止不可报名由 1-3 强制，1-2 只负责展示。
 - 统一 envelope `{ code, message, data }`（规则 8）；错误映射复用 `GlobalExceptionHandler`。
 
 **Never:**
