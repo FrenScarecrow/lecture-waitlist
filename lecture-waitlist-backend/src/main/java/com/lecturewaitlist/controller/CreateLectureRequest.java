@@ -9,7 +9,7 @@ import java.time.Instant;
 
 /**
  * 发布讲座请求体（Bean Validation 负责必填与容量下限，规则 8：422 VALIDATION_ERROR）。
- * 报名开始时间（regOpenAt）可选；为空表示发布即开放报名（存 NULL）。
+ * 报名开始时间（regOpenAt）可选；为空表示发布即开放报名（由 service 默认当前时间）。
  * 结束时间晚于开始时间、报名窗口区间由 {@code LectureService} 校验。
  */
 public record CreateLectureRequest(

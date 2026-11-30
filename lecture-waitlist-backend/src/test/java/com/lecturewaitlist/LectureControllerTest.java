@@ -77,6 +77,7 @@ class LectureControllerTest {
                 .andExpect(jsonPath("$.data.startAt").value("2026-12-05T00:00:00Z"))
                 .andExpect(jsonPath("$.data.endAt").value("2026-12-05T02:00:00Z"))
                 .andExpect(jsonPath("$.data.regDeadline").value("2026-12-04T23:30:00Z"))
+                .andExpect(jsonPath("$.data.regOpenAt").value("2026-12-01T08:00:00Z"))
                 .andExpect(jsonPath("$.data.createdAt").value("2026-12-01T08:00:00Z"));
 
         ArgumentCaptor<Lecture> captor = ArgumentCaptor.forClass(Lecture.class);
@@ -88,7 +89,7 @@ class LectureControllerTest {
         assertEquals(120, saved.getCapacity());
         assertEquals(Instant.parse("2026-12-04T23:30:00Z"), saved.getRegDeadline());
         assertEquals(NOW, saved.getCreatedAt());
-        assertNull(saved.getRegOpenAt());
+        assertEquals(NOW, saved.getRegOpenAt());
     }
 
     @Test

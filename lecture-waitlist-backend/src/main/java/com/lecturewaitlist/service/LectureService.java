@@ -50,6 +50,9 @@ public class LectureService {
             if (regOpenAt.isAfter(regDeadline.minus(MIN_REG_WINDOW))) {
                 throw new BizException("VALIDATION_ERROR", "报名开始时间太晚，报名窗口不足 30 分钟", HttpStatus.UNPROCESSABLE_ENTITY);
             }
+        } else {
+            // 留空默认当前时间（= 发布时间），发布即开放报名
+            regOpenAt = now;
         }
 
         Lecture lecture = new Lecture();
