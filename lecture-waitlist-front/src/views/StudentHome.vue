@@ -160,8 +160,8 @@ onMounted(loadLectures)
 
 .list-card {
   width: 100%;
-  max-width: 960px;
-  padding: 32px 40px;
+  max-width: 1320px;
+  padding: 24px 28px;
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
