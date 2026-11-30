@@ -45,9 +45,15 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="余量" min-width="210">
+          <el-table-column label="余量" width="110">
             <template #default="{ row }">
-              <span :class="availabilityClass(row)">{{ availabilityLabel(row) }}</span>
+              <span :class="remainingClass(row)">{{ remainingLabel(row) }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="报名状况" min-width="210">
+            <template #default="{ row }">
+              <span :class="regStatusClass(row)">{{ regStatusLabel(row) }}</span>
             </template>
           </el-table-column>
         </el-table>
@@ -110,35 +116,36 @@ function formatShanghai(iso: string): string {
   return shanghaiDateTime.format(new Date(iso))
 }
 
-type AvailabilityState = 'open' | 'full' | 'pending' | 'closed'
-
-interface Availability {
-  label: string
-  state: AvailabilityState
+function remainingLabel(row: LectureItem): string {
+  return row.remaining > 0 ? `剩余 ${row.remaining} 人` : '已满'
 }
 
-function availability(row: LectureItem): Availability {
+function remainingClass(row: LectureItem): string {
+  return `availability ${row.remaining > 0 ? 'open' : 'full'}`
+}
+
+type RegStatusState = 'pending' | 'open' | 'closed'
+
+function regStatus(row: LectureItem): { label: string; state: RegStatusState } {
   const now = Date.now()
   const regOpen = row.regOpenAt ? new Date(row.regOpenAt).getTime() : null
   const regDeadline = new Date(row.regDeadline).getTime()
 
   if (regOpen !== null && now < regOpen) {
-    return { label: `报名未开始 · 剩余 ${row.remaining} 人 · ${formatShanghai(row.regOpenAt!)} 开放`, state: 'pending' }
+    return { label: `报名未开始 · ${formatShanghai(row.regOpenAt!)} 开放`, state: 'pending' }
   }
   if (now >= regDeadline) {
     return { label: '报名已截止', state: 'closed' }
   }
-  return row.remaining > 0
-    ? { label: `剩余 ${row.remaining} 人`, state: 'open' }
-    : { label: '已满', state: 'full' }
+  return { label: '报名中', state: 'open' }
 }
 
-function availabilityLabel(row: LectureItem): string {
-  return availability(row).label
+function regStatusLabel(row: LectureItem): string {
+  return regStatus(row).label
 }
 
-function availabilityClass(row: LectureItem): string {
-  return `availability ${availability(row).state}`
+function regStatusClass(row: LectureItem): string {
+  return `availability ${regStatus(row).state}`
 }
 
 onMounted(loadLectures)
