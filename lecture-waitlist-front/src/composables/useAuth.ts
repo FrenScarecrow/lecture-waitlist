@@ -32,7 +32,7 @@ const user = ref<CurrentUser | null>(null)
 let initialized = false
 let pending: Promise<void> | null = null
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<ApiEnvelope<T>> {
+export async function request<T>(url: string, init: RequestInit = {}): Promise<ApiEnvelope<T>> {
   const headers = new Headers(init.headers)
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')

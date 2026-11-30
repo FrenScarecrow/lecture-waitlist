@@ -2,6 +2,7 @@ package com.lecturewaitlist;
 
 import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AuthController;
+import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.service.AuthService;
 import com.lecturewaitlist.service.UserPrincipal;
@@ -40,6 +41,9 @@ class AuthControllerSliceTest {
 
     @MockitoBean
     private UserMapper userMapper;
+
+    @MockitoBean
+    private LectureMapper lectureMapper;
 
     @Test
     void loginSuccessReturns200AndCurrentUser() throws Exception {

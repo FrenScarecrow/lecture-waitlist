@@ -5,8 +5,10 @@ import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AdminController;
 import com.lecturewaitlist.domain.CurrentUser;
 import com.lecturewaitlist.domain.User;
+import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.service.AuthService;
+import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserDetailsServiceImpl;
 import com.lecturewaitlist.service.UserPrincipal;
 import jakarta.servlet.http.Cookie;
@@ -61,6 +63,12 @@ class AuthSecurityTest {
 
     @MockitoBean
     private UserMapper userMapper;
+
+    @MockitoBean
+    private LectureMapper lectureMapper;
+
+    @MockitoBean
+    private LectureService lectureService;
 
     @Test
     void passwordEncoderUsesBCrypt() {

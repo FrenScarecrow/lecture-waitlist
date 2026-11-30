@@ -26,5 +26,6 @@ spring:
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
+  type-handlers-package: com.lecturewaitlist.handler
   configuration:
     map-underscore-to-camel-case: true

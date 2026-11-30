@@ -1,0 +1,16 @@
+DROP TABLE IF EXISTS `lecture`;
+
+CREATE TABLE `lecture` (
+    `id`           BIGINT       NOT NULL AUTO_INCREMENT,
+    `title`        VARCHAR(200) NOT NULL,
+    `start_at`     DATETIME     NOT NULL,
+    `end_at`       DATETIME     NOT NULL,
+    `capacity`     INT          NOT NULL,
+    `reg_open_at`  DATETIME     NULL,
+    `reg_deadline` DATETIME     NOT NULL,
+    `location`     VARCHAR(200) NULL,
+    `speaker`      VARCHAR(100) NULL,
+    `type`         VARCHAR(50)  NULL,
+    `created_at`   DATETIME     NOT NULL,
+    PRIMARY KEY (`id`)
+);
