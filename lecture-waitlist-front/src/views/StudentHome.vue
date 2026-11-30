@@ -1,9 +1,233 @@
 <template>
-  <div class="home">
-    <h2>学生端</h2>
-    <p>学生端首页占位。后续故事将在此提供讲座列表、报名与候补功能。</p>
+  <div class="student-home">
+    <div class="list-card">
+      <div class="list-header">
+        <div>
+          <p class="welcome">STUDENT</p>
+          <h2 class="list-title">讲座列表</h2>
+          <p class="list-subtitle">查看可报名的讲座与实时剩余名额。</p>
+        </div>
+        <el-button :loading="loading" @click="loadLectures">刷新</el-button>
+      </div>
+
+      <div v-if="error" class="list-error" role="alert">{{ error }}</div>
+
+      <template v-else>
+        <el-table :data="lectures" class="lecture-table" empty-text="暂无讲座">
+          <el-table-column label="讲座" min-width="220">
+            <template #default="{ row }">
+              <div class="lecture-title">{{ row.title }}</div>
+              <div v-if="meta(row)" class="lecture-meta">{{ meta(row) }}</div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="时间" min-width="210">
+            <template #default="{ row }">
+              <div>{{ formatShanghai(row.startAt) }}</div>
+              <div class="lecture-meta">至 {{ formatShanghai(row.endAt) }}</div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.status === '已开始' ? 'success' : 'info'" disable-transitions>
+                {{ row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="名额" width="190">
+            <template #default="{ row }">
+              <span :class="availabilityClass(row)">{{ availabilityLabel(row) }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { ElButton, ElTable, ElTableColumn, ElTag } from 'element-plus'
+import 'element-plus/dist/index.css'
+import '@/styles/index.css'
+import { request, ApiError } from '@/composables/useAuth'
+
+interface LectureItem {
+  id: number
+  title: string
+  startAt: string
+  endAt: string
+  capacity: number
+  regOpenAt: string | null
+  regDeadline: string
+  location?: string | null
+  speaker?: string | null
+  type?: string | null
+  remaining: number
+  status: '已发布' | '已开始'
+}
+
+const lectures = ref<LectureItem[]>([])
+const loading = ref(false)
+const error = ref('')
+
+async function loadLectures() {
+  loading.value = true
+  error.value = ''
+  try {
+    const body = await request<LectureItem[]>('/api/lectures')
+    lectures.value = body.data ?? []
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '加载失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+function meta(row: LectureItem): string {
+  return [row.speaker, row.type, row.location].filter(Boolean).join(' · ')
+}
+
+// 规则 7：展示层转 Asia/Shanghai；业务边界判断由后端完成，前端只做展示态派生。
+const shanghaiDateTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+})
+
+function formatShanghai(iso: string): string {
+  return shanghaiDateTime.format(new Date(iso))
+}
+
+type AvailabilityState = 'open' | 'full' | 'pending' | 'closed'
+
+interface Availability {
+  label: string
+  state: AvailabilityState
+}
+
+function availability(row: LectureItem): Availability {
+  const now = Date.now()
+  const regOpen = row.regOpenAt ? new Date(row.regOpenAt).getTime() : null
+  const regDeadline = new Date(row.regDeadline).getTime()
+
+  if (regOpen !== null && now < regOpen) {
+    return { label: `报名未开始 · ${formatShanghai(row.regOpenAt!)} 开放`, state: 'pending' }
+  }
+  if (now >= regDeadline) {
+    return { label: '报名已截止', state: 'closed' }
+  }
+  return row.remaining > 0
+    ? { label: `剩余 ${row.remaining} 人`, state: 'open' }
+    : { label: '已满', state: 'full' }
+}
+
+function availabilityLabel(row: LectureItem): string {
+  return availability(row).label
+}
+
+function availabilityClass(row: LectureItem): string {
+  return `availability ${availability(row).state}`
+}
+
+onMounted(loadLectures)
 </script>
+
+<style scoped>
+.student-home {
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+}
+
+.list-card {
+  width: 100%;
+  max-width: 960px;
+  padding: 32px 40px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(15, 40, 70, 0.05);
+}
+
+.list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.welcome {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #8a8fa3;
+}
+
+.list-title {
+  margin: 0 0 8px;
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  font-size: 28px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.list-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: #8a8fa3;
+}
+
+.list-error {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.lecture-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.lecture-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #8a8fa3;
+}
+
+.availability {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.availability.open {
+  color: #16a34a;
+}
+
+.availability.full {
+  color: #dc2626;
+}
+
+.availability.pending,
+.availability.closed {
+  color: #8a8fa3;
+}
+
+@media (max-width: 640px) {
+  .list-card {
+    padding: 20px 16px;
+  }
+}
+</style>

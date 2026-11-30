@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS `registration`;
 DROP TABLE IF EXISTS `lecture`;
 
 CREATE TABLE `lecture` (
@@ -12,5 +13,15 @@ CREATE TABLE `lecture` (
     `speaker`      VARCHAR(100) NULL,
     `type`         VARCHAR(50)  NULL,
     `created_at`   DATETIME     NOT NULL,
+    PRIMARY KEY (`id`)
+);
+
+CREATE TABLE `registration` (
+    `id`               BIGINT      NOT NULL AUTO_INCREMENT,
+    `lecture_id`       BIGINT      NOT NULL,
+    `student_id`       BIGINT      NOT NULL,
+    `source`           VARCHAR(20) NOT NULL,
+    `registered_at`    DATETIME    NOT NULL,
+    `first_entered_at` DATETIME    NOT NULL,
     PRIMARY KEY (`id`)
 );

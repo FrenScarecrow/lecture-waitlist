@@ -13,4 +13,27 @@
              #{location}, #{speaker}, #{type}, #{createdAt})
     </insert>
 
+    <select id="findNotEndedWithRemaining"
+            resultType="com.lecturewaitlist.domain.LectureListItem">
+        SELECT
+            l.id,
+            l.title,
+            l.start_at,
+            l.end_at,
+            l.capacity,
+            l.reg_open_at,
+            l.reg_deadline,
+            l.location,
+            l.speaker,
+            l.type,
+            (GREATEST(0, l.capacity - COUNT(r.id))) AS remaining
+        FROM `lecture` l
+        LEFT JOIN `registration` r ON r.lecture_id = l.id
+        WHERE l.end_at &gt; #{now}
+        GROUP BY
+            l.id, l.title, l.start_at, l.end_at, l.capacity,
+            l.reg_open_at, l.reg_deadline, l.location, l.speaker, l.type
+        ORDER BY l.start_at ASC
+    </select>
+
 </mapper>

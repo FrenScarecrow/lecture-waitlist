@@ -11,3 +11,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-1-publish-lecture.md`
   summary: 对真实 MySQL 跑一次端到端验证，确认 `UtcInstantTypeHandler` 的 DATETIME UTC 落库与回读。
   evidence: 本机无 DB 凭据，`mvn spring-boot:run` 未执行；UTC 处理器当前仅由 H2 往返断言覆盖，且该断言在 JVM TZ=UTC 下无法区分自定义 handler 与内置。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-2-browse-list-availability.md`
+  summary: 为 `StudentHome.vue` 的三态展示与 Asia/Shanghai 时区转换补前端组件测试。
+  evidence: D-010 已确立「仅后端 JUnit、前端测试框架属范围外」，本次不引入 vitest/Playwright；前端三态逻辑（availabilityLabel/Class）目前无自动化覆盖。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-2-browse-list-availability.md`
+  summary: 列表报名状态由前端 `Date.now()` 派生，改为后端返回权威 `now`（或派生态）以避免客户端时钟偏差。
+  evidence: 单机部署前后端同机、偏差可忽略，且设计文档已注明「前端用本地时钟比较」；若未来多客户端/时间敏感场景需后端权威时间。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-2-browse-list-availability.md`
+  summary: 让 `lecturemapper-schema.sql` 的 `registration` 表与 V1 一致（补 UNIQUE/index/DATETIME(6)）。
+  evidence: 与 1-1 已 defer 的「测试 DDL 与 V1 迁移漂移」同源；当前省略 UNIQUE/index/DATETIME(6) 不影响 COUNT/LEFT JOIN 测试结果，但长期存在漂移风险。

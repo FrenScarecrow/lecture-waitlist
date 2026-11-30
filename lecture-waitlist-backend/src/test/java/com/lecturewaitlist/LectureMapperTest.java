@@ -1,6 +1,7 @@
 package com.lecturewaitlist;
 
 import com.lecturewaitlist.domain.Lecture;
+import com.lecturewaitlist.domain.LectureListItem;
 import com.lecturewaitlist.mapper.LectureMapper;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
@@ -17,6 +18,7 @@ import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Calendar;
+import java.util.List;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -101,6 +103,101 @@ class LectureMapperTest {
         assertNull(jdbc.queryForObject("SELECT location FROM lecture WHERE id = ?", String.class, lecture.getId()));
         assertNull(jdbc.queryForObject("SELECT speaker FROM lecture WHERE id = ?", String.class, lecture.getId()));
         assertNull(jdbc.queryForObject("SELECT `type` FROM lecture WHERE id = ?", String.class, lecture.getId()));
+    }
+
+    @Test
+    void findNotEndedWithRemainingDerivesRemainingFromCount() {
+        Lecture lecture = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        lectureMapper.insert(lecture);
+        insertRegistration(lecture.getId(), 1L);
+        insertRegistration(lecture.getId(), 2L);
+        insertRegistration(lecture.getId(), 3L);
+
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+
+        assertEquals(1, items.size());
+        LectureListItem item = items.get(0);
+        assertEquals(lecture.getId(), item.getId());
+        assertEquals(7, item.getRemaining());
+        assertNull(item.getStatus());
+    }
+
+    @Test
+    void findNotEndedWithRemainingLeftJoinKeepsLectureWithNoRegistrations() {
+        Lecture lecture = lecture("编译原理", "2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", 50);
+        lectureMapper.insert(lecture);
+
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+
+        assertEquals(1, items.size());
+        assertEquals(50, items.get(0).getRemaining());
+    }
+
+    @Test
+    void findNotEndedWithRemainingFullLectureHasZeroRemaining() {
+        Lecture lecture = lecture("满员讲座", "2026-12-07T08:00:00Z", "2026-12-07T10:00:00Z", 3);
+        lectureMapper.insert(lecture);
+        insertRegistration(lecture.getId(), 1L);
+        insertRegistration(lecture.getId(), 2L);
+        insertRegistration(lecture.getId(), 3L);
+
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+
+        assertEquals(1, items.size());
+        assertEquals(0, items.get(0).getRemaining());
+    }
+
+    @Test
+    void findNotEndedWithRemainingFiltersEndedLectures() {
+        Lecture ended = lecture("已结束讲座", "2026-11-01T08:00:00Z", "2026-11-01T10:00:00Z", 10);
+        Lecture future = lecture("未结束讲座", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        lectureMapper.insert(ended);
+        lectureMapper.insert(future);
+
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+
+        assertEquals(1, items.size());
+        assertEquals(future.getId(), items.get(0).getId());
+    }
+
+    @Test
+    void findNotEndedWithRemainingExcludesLectureEndingExactlyAtNow() {
+        Lecture boundary = lecture("边界讲座", "2026-11-01T08:00:00Z", "2026-12-01T08:00:00Z", 10);
+        Lecture future = lecture("未结束讲座", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        lectureMapper.insert(boundary);
+        lectureMapper.insert(future);
+
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+
+        assertEquals(1, items.size());
+        assertEquals(future.getId(), items.get(0).getId());
+    }
+
+    @Test
+    void findNotEndedWithRemainingReturnsEmptyWhenNoLectures() {
+        List<LectureListItem> items = lectureMapper.findNotEndedWithRemaining(Instant.parse("2026-12-01T08:00:00Z"));
+
+        assertTrue(items.isEmpty());
+    }
+
+    private Lecture lecture(String title, String startAt, String endAt, int capacity) {
+        Lecture lecture = new Lecture();
+        lecture.setTitle(title);
+        lecture.setStartAt(Instant.parse(startAt));
+        lecture.setEndAt(Instant.parse(endAt));
+        lecture.setCapacity(capacity);
+        lecture.setRegOpenAt(Instant.parse("2026-11-30T09:00:00Z"));
+        lecture.setRegDeadline(Instant.parse("2026-12-05T07:30:00Z"));
+        lecture.setCreatedAt(Instant.parse("2026-11-30T09:00:00Z"));
+        return lecture;
+    }
+
+    private void insertRegistration(Long lectureId, Long studentId) {
+        JdbcTemplate jdbc = jdbc();
+        jdbc.update("INSERT INTO `registration` " +
+                        "(`lecture_id`, `student_id`, `source`, `registered_at`, `first_entered_at`) " +
+                        "VALUES (?, ?, 'direct', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                lectureId, studentId);
     }
 
     private Instant ts(JdbcTemplate jdbc, String column, Long id) {
