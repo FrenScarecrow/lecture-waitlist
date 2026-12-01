@@ -103,6 +103,50 @@ class WaitlistMapperTest {
         assertEquals(3, waitlistMapper.findSeqNumber(1L, 102L));
     }
 
+    @Test
+    void selectHeadForUpdateOrdersFrontBeforeNormalThenBySortTs() {
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:00:00Z");
+        insertWaitlistEntry(1L, 102L, "front", "2026-12-01T09:00:00Z"); // front 即使 sort_ts 最晚也排第一
+        insertWaitlistEntry(1L, 103L, "normal", "2026-12-01T07:00:00Z");
+
+        WaitlistEntry head = waitlistMapper.selectHeadForUpdate(1L);
+
+        assertNotNull(head);
+        assertEquals(102L, head.getStudentId());
+        assertEquals("front", head.getCohort());
+
+        // 消费队首后，下一个队首是 sort_ts 最早的 normal。
+        waitlistMapper.deleteByIdAndLecture(head.getId(), 1L);
+        assertEquals(103L, waitlistMapper.selectHeadForUpdate(1L).getStudentId());
+        assertNull(waitlistMapper.selectHeadForUpdate(999L));
+    }
+
+    @Test
+    void selectHeadForUpdateBreaksSortTsTiesById() {
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:00:00Z"); // id 小，先插入
+        insertWaitlistEntry(1L, 102L, "normal", "2026-12-01T08:00:00Z");
+
+        assertEquals(101L, waitlistMapper.selectHeadForUpdate(1L).getStudentId());
+    }
+
+    @Test
+    void deleteByIdAndLectureReturnsAffectedRowsAndRequiresLectureMatch() {
+        WaitlistEntry entry = entry(1L, 101L, "normal",
+                Instant.parse("2026-12-01T08:00:00Z"), Instant.parse("2026-12-01T08:00:00Z"));
+        waitlistMapper.insert(entry);
+
+        // 错 lecture_id 不消费任何行。
+        assertEquals(0, waitlistMapper.deleteByIdAndLecture(entry.getId(), 2L));
+        assertEquals(1, jdbc().queryForObject(
+                "SELECT COUNT(*) FROM waitlist_entry WHERE id = ?", Integer.class, entry.getId()));
+
+        // 正确 id + lecture_id 恰好消费 1 行，再次删除为 0。
+        assertEquals(1, waitlistMapper.deleteByIdAndLecture(entry.getId(), 1L));
+        assertEquals(0, jdbc().queryForObject(
+                "SELECT COUNT(*) FROM waitlist_entry WHERE id = ?", Integer.class, entry.getId()));
+        assertEquals(0, waitlistMapper.deleteByIdAndLecture(entry.getId(), 1L));
+    }
+
     private void insertWaitlistEntry(Long lectureId, Long studentId, String cohort, String sortTs) {
         waitlistMapper.insert(entry(lectureId, studentId, cohort, Instant.parse(sortTs), Instant.parse(sortTs)));
     }

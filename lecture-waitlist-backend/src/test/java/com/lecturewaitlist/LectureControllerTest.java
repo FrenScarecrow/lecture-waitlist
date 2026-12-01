@@ -3,7 +3,9 @@ package com.lecturewaitlist;
 import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AdminController;
 import com.lecturewaitlist.domain.Lecture;
+import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
@@ -64,6 +66,12 @@ class LectureControllerTest {
 
     @MockitoBean
     private UserMapper userMapper;
+
+    @MockitoBean
+    private NotificationMapper notificationMapper;
+
+    @MockitoBean
+    private AuditLogMapper auditLogMapper;
 
     @Test
     void publishLectureReturns200AndDerivesRegDeadline() throws Exception {

@@ -4,7 +4,9 @@ import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.LectureController;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.WaitlistEntry;
+import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
@@ -68,6 +70,12 @@ class JoinWaitlistControllerTest {
 
     @MockitoBean
     private UserMapper userMapper;
+
+    @MockitoBean
+    private NotificationMapper notificationMapper;
+
+    @MockitoBean
+    private AuditLogMapper auditLogMapper;
 
     @Test
     void joinWaitlistSuccessReturns200AndWritesNormalEntry() throws Exception {

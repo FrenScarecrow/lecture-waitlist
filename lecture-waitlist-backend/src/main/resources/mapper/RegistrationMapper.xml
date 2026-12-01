@@ -24,6 +24,13 @@
           AND `student_id` = #{studentId}
     </select>
 
+    <select id="findByLectureAndStudent" resultType="com.lecturewaitlist.domain.Registration">
+        SELECT *
+        FROM `registration`
+        WHERE `lecture_id` = #{lectureId}
+          AND `student_id` = #{studentId}
+    </select>
+
     <delete id="deleteByLectureAndStudent">
         DELETE
         FROM `registration`

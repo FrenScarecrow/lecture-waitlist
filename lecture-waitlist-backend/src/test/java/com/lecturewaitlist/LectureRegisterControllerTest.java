@@ -4,7 +4,9 @@ import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.LectureController;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.Registration;
+import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
@@ -68,6 +70,12 @@ class LectureRegisterControllerTest {
 
     @MockitoBean
     private UserMapper userMapper;
+
+    @MockitoBean
+    private NotificationMapper notificationMapper;
+
+    @MockitoBean
+    private AuditLogMapper auditLogMapper;
 
     @Test
     void registerSuccessReturns200AndWritesDirectRegistration() throws Exception {
@@ -145,6 +153,21 @@ class LectureRegisterControllerTest {
 
         verify(registrationMapper, never()).insert(any());
         verify(registrationMapper, never()).countByLecture(any());
+    }
+
+    @Test
+    void registerWhenAlreadyWaitlistedReturns409DuplicateWaitlist() throws Exception {
+        Lecture lecture = openLecture(5);
+        when(lectureMapper.lockLectureById(7L)).thenReturn(lecture);
+        when(registrationMapper.countByLectureAndStudent(7L, STUDENT_ID)).thenReturn(0);
+        when(waitlistMapper.countByLectureAndStudent(7L, STUDENT_ID)).thenReturn(1);
+
+        mockMvc.perform(post("/api/lectures/7/register").with(studentAuth()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_WAITLIST"));
+
+        verify(registrationMapper, never()).countByLecture(any());
+        verify(registrationMapper, never()).insert(any());
     }
 
     @Test

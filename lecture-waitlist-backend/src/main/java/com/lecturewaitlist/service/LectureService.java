@@ -2,22 +2,29 @@ package com.lecturewaitlist.service;
 
 import com.lecturewaitlist.common.BizException;
 import com.lecturewaitlist.controller.CreateLectureRequest;
+import com.lecturewaitlist.domain.AuditLog;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
+import com.lecturewaitlist.domain.Notification;
 import com.lecturewaitlist.domain.Registration;
 import com.lecturewaitlist.domain.WaitlistEntry;
+import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 发布讲座（1-1）：校验业务规则，派生 {@code reg_deadline = start_at − 30min}，
@@ -26,6 +33,8 @@ import java.util.List;
  * 报名（1-3）：写事务第一步锁 {@code lecture} 行后校验窗口/查重/容量，再写 {@code registration}。
  * 取消报名（1-4）：写事务第一步锁 {@code lecture} 行后校验窗口，硬删除该学生的 {@code registration} 行释放名额。
  * 加入候补（2-1）：写事务第一步锁 {@code lecture} 行后校验窗口/满员/查重，再写 {@code waitlist_entry} 并返回读时顺序号。
+ * 取消触发补位（2-2）：取消同一事务内写 cancel 审计并调用唯一补位入口 {@link #promoteOne(Lecture, Instant)}，
+ * 锁候补队首、原子消费后写 promoted 报名 + 补位通知 + promote 审计；{@code register()} 拒绝已候补学生直报。
  * 规则 2：写操作在 {@code @Transactional} 内完成；规则 19：时间经 {@link Clock}，禁止直接 now()。
  */
 @Service
@@ -35,17 +44,29 @@ public class LectureService {
     private static final Duration MIN_REG_WINDOW = Duration.ofMinutes(30);
     private static final String STATUS_PUBLISHED = "已发布";
     private static final String STATUS_STARTED = "已开始";
+    private static final String SOURCE_PROMOTED = "promoted";
+    private static final String ACTION_CANCEL = "cancel";
+    private static final String ACTION_PROMOTE = "promote";
+    private static final String ACTOR_TYPE_USER = "user";
+    private static final String ACTOR_TYPE_SYSTEM = "system";
 
     private final LectureMapper lectureMapper;
     private final RegistrationMapper registrationMapper;
     private final WaitlistMapper waitlistMapper;
+    private final NotificationMapper notificationMapper;
+    private final AuditLogMapper auditLogMapper;
+    private final ObjectMapper objectMapper;
     private final Clock clock;
 
     public LectureService(LectureMapper lectureMapper, RegistrationMapper registrationMapper,
-                          WaitlistMapper waitlistMapper, Clock clock) {
+                          WaitlistMapper waitlistMapper, NotificationMapper notificationMapper,
+                          AuditLogMapper auditLogMapper, ObjectMapper objectMapper, Clock clock) {
         this.lectureMapper = lectureMapper;
         this.registrationMapper = registrationMapper;
         this.waitlistMapper = waitlistMapper;
+        this.notificationMapper = notificationMapper;
+        this.auditLogMapper = auditLogMapper;
+        this.objectMapper = objectMapper;
         this.clock = clock;
     }
 
@@ -131,6 +152,11 @@ public class LectureService {
             throw new BizException("ALREADY_REGISTERED", "已报名该讲座", HttpStatus.CONFLICT);
         }
 
+        // 2-2 互斥：已在候补的学生不能直接报名，否则会留下卡队首的孤儿候补行（补位时唯一键冲突）。
+        if (waitlistMapper.countByLectureAndStudent(lectureId, studentId) > 0) {
+            throw new BizException("DUPLICATE_WAITLIST", "已加入候补，无法直接报名", HttpStatus.CONFLICT);
+        }
+
         if (registrationMapper.countByLecture(lectureId) >= lecture.getCapacity()) {
             throw new BizException("LECTURE_FULL", "讲座已满", HttpStatus.CONFLICT);
         }
@@ -150,19 +176,21 @@ public class LectureService {
     }
 
     /**
-     * 取消报名（1-4）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、硬删除该学生的报名行（ADR-004）。
+     * 取消报名（1-4 + 2-2）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、硬删除该学生的报名行（ADR-004）。
      * 删 0 行 = 未报名 → 404；讲座不存在（锁行返回空）→ 404；窗口外 → 409 {@code REG_WINDOW_CLOSED}。
-     * 本故事只释放名额，不调用 {@code promoteOne()}（补位属 2-2，届时在同一事务内接入）。
+     * 删行成功后在同一事务内写 cancel 审计并调用 {@link #promoteOne(Lecture, Instant)}：有候补者则队首补为
+     * {@code promoted}（报名总数不变），无候补者仅释放名额；审计/通知失败整体回滚（规则 10/ADR-009）。
      */
     @Transactional
     public void cancelRegistration(Long lectureId, Long studentId) {
-        Instant now = clock.instant();
-
         // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行。
         Lecture lecture = lectureMapper.lockLectureById(lectureId);
         if (lecture == null) {
             throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
         }
+
+        // 锁后取 now：补位报名的 registered_at 与通知/审计时间以实际持锁时刻为准。
+        Instant now = clock.instant();
 
         // 取消窗口与报名一致：reg_open_at ≤ now < reg_deadline；reg_open_at 为空表示发布即开放（无下限）。
         if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
@@ -172,10 +200,102 @@ public class LectureService {
             throw new BizException("REG_WINDOW_CLOSED", "取消报名已截止", HttpStatus.CONFLICT);
         }
 
+        Registration canceled = registrationMapper.findByLectureAndStudent(lectureId, studentId);
+        if (canceled == null) {
+            throw new BizException("NOT_FOUND", "未报名该讲座", HttpStatus.NOT_FOUND);
+        }
+
         int deleted = registrationMapper.deleteByLectureAndStudent(lectureId, studentId);
         if (deleted == 0) {
             throw new BizException("NOT_FOUND", "未报名该讲座", HttpStatus.NOT_FOUND);
         }
+
+        // 取消审计与取消同事务：actor = 取消学生，before = 被删报名行整行快照。
+        Map<String, Object> cancelBefore = new LinkedHashMap<>();
+        cancelBefore.put("id", canceled.getId());
+        cancelBefore.put("lectureId", canceled.getLectureId());
+        cancelBefore.put("studentId", canceled.getStudentId());
+        cancelBefore.put("source", canceled.getSource());
+        cancelBefore.put("registeredAt", canceled.getRegisteredAt() == null
+                ? null : canceled.getRegisteredAt().toString());
+        cancelBefore.put("firstEnteredAt", canceled.getFirstEnteredAt() == null
+                ? null : canceled.getFirstEnteredAt().toString());
+        AuditLog cancelAudit = new AuditLog();
+        cancelAudit.setActorId(studentId);
+        cancelAudit.setActorType(ACTOR_TYPE_USER);
+        cancelAudit.setLectureId(lectureId);
+        cancelAudit.setAction(ACTION_CANCEL);
+        cancelAudit.setBefore(toJson(cancelBefore));
+        cancelAudit.setCreatedAt(now);
+        auditLogMapper.insert(cancelAudit);
+
+        promoteOne(lecture, now);
+    }
+
+    /**
+     * 唯一补位入口（2-2，规则 4/5）：取候补队首并原子消费，成功则写 promoted 报名 + 补位通知 + promote 审计。
+     * <strong>不加 {@code @Transactional}</strong>：必须加入调用方事务（此时调用方已持有 {@code lecture} 行锁），
+     * 取消与 3-1 扩容复用同一方法。无候补者或原子消费影响行数 ≠ 1 时返回 {@code false}，不 INSERT（规则 18，幂等落点）；
+     * 成功补入返回 {@code true}（3-1 扩容据此判断是否补到人）。
+     * 补位报名 {@code source='promoted'}、{@code registered_at=now}、{@code first_entered_at=候补行 sort_ts}（ADR-004/007）。
+     */
+    public boolean promoteOne(Lecture lecture, Instant now) {
+        Long lectureId = lecture.getId();
+        WaitlistEntry head = waitlistMapper.selectHeadForUpdate(lectureId);
+        if (head == null) {
+            return false;
+        }
+
+        if (waitlistMapper.deleteByIdAndLecture(head.getId(), lectureId) != 1) {
+            return false;
+        }
+
+        Registration registration = new Registration();
+        registration.setLectureId(lectureId);
+        registration.setStudentId(head.getStudentId());
+        registration.setSource(SOURCE_PROMOTED);
+        registration.setRegisteredAt(now);
+        registration.setFirstEnteredAt(head.getSortTs());
+        registrationMapper.insert(registration);
+
+        Notification notification = new Notification();
+        notification.setUserId(head.getStudentId());
+        notification.setText("您已补位成功：《" + lecture.getTitle() + "》");
+        notification.setIsRead(false);
+        notification.setCreatedAt(now);
+        notificationMapper.insert(notification);
+
+        Map<String, Object> waitlistBefore = new LinkedHashMap<>();
+        waitlistBefore.put("id", head.getId());
+        waitlistBefore.put("lectureId", head.getLectureId());
+        waitlistBefore.put("studentId", head.getStudentId());
+        waitlistBefore.put("cohort", head.getCohort());
+        waitlistBefore.put("sortTs", head.getSortTs() == null ? null : head.getSortTs().toString());
+        waitlistBefore.put("joinedAt", head.getJoinedAt() == null ? null : head.getJoinedAt().toString());
+
+        Map<String, Object> registrationAfter = new LinkedHashMap<>();
+        registrationAfter.put("id", registration.getId());
+        registrationAfter.put("lectureId", registration.getLectureId());
+        registrationAfter.put("studentId", registration.getStudentId());
+        registrationAfter.put("source", registration.getSource());
+        registrationAfter.put("registeredAt", registration.getRegisteredAt() == null
+                ? null : registration.getRegisteredAt().toString());
+        registrationAfter.put("firstEnteredAt", registration.getFirstEnteredAt() == null
+                ? null : registration.getFirstEnteredAt().toString());
+
+        AuditLog promoteAudit = new AuditLog();
+        promoteAudit.setActorId(null);
+        promoteAudit.setActorType(ACTOR_TYPE_SYSTEM);
+        promoteAudit.setLectureId(lectureId);
+        promoteAudit.setAction(ACTION_PROMOTE);
+        promoteAudit.setSeq(1);
+        promoteAudit.setCohort(head.getCohort());
+        promoteAudit.setSortTs(head.getSortTs());
+        promoteAudit.setBefore(toJson(waitlistBefore));
+        promoteAudit.setAfter(toJson(registrationAfter));
+        promoteAudit.setCreatedAt(now);
+        auditLogMapper.insert(promoteAudit);
+        return true;
     }
 
     /**
@@ -245,5 +365,10 @@ public class LectureService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String toJson(Map<String, Object> snapshot) {
+        // audit_log 无 student_id 列，硬删除后只能靠 before/after JSON 还原「谁被补入」（2-5 追溯口径）。
+        return objectMapper.writeValueAsString(snapshot);
     }
 }

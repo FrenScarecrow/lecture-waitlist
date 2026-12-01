@@ -18,6 +18,24 @@
           AND `student_id` = #{studentId}
     </select>
 
+    <!-- 2-2 补位：取队首并 FOR UPDATE 锁候补行；排序键与顺序号一致（front 优先、sort_ts、id 兜底） -->
+    <select id="selectHeadForUpdate" resultType="com.lecturewaitlist.domain.WaitlistEntry">
+        SELECT *
+        FROM `waitlist_entry`
+        WHERE `lecture_id` = #{lectureId}
+        ORDER BY CASE `cohort` WHEN 'front' THEN 0 ELSE 1 END, `sort_ts`, `id`
+        LIMIT 1
+        FOR UPDATE
+    </select>
+
+    <!-- 规则 18：原子消费，影响行数为 1 才允许补位 INSERT -->
+    <delete id="deleteByIdAndLecture">
+        DELETE
+        FROM `waitlist_entry`
+        WHERE `id` = #{id}
+          AND `lecture_id` = #{lectureId}
+    </delete>
+
     <!-- 规则 12：顺序号读时用 ROW_NUMBER() 按 (cohort, sort_ts, id) 计算，不落库；front 数值优先级 0 排最前，id 兜底同时间戳 -->
     <select id="findSeqNumber" resultType="int">
         SELECT seq

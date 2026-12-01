@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lecturewaitlist.mapper.AuditLogMapper">
+
+    <insert id="insert" parameterType="com.lecturewaitlist.domain.AuditLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `audit_log`
+            (`actor_id`, `actor_type`, `lecture_id`, `action`, `seq`,
+             `cohort`, `sort_ts`, `before`, `after`, `created_at`)
+        VALUES
+            (#{actorId}, #{actorType}, #{lectureId}, #{action}, #{seq},
+             #{cohort}, #{sortTs}, #{before}, #{after}, #{createdAt})
+    </insert>
+
+</mapper>

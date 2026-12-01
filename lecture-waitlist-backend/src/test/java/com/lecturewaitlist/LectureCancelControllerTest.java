@@ -4,7 +4,10 @@ import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.LectureController;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
+import com.lecturewaitlist.domain.Registration;
+import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
@@ -67,10 +70,17 @@ class LectureCancelControllerTest {
     @MockitoBean
     private UserMapper userMapper;
 
+    @MockitoBean
+    private NotificationMapper notificationMapper;
+
+    @MockitoBean
+    private AuditLogMapper auditLogMapper;
+
     @Test
     void cancelSuccessReturns200AndDeletesRegistration() throws Exception {
         Lecture lecture = openLecture(5);
         when(lectureMapper.lockLectureById(7L)).thenReturn(lecture);
+        when(registrationMapper.findByLectureAndStudent(7L, STUDENT_ID)).thenReturn(registration());
         when(registrationMapper.deleteByLectureAndStudent(7L, STUDENT_ID)).thenReturn(1);
 
         mockMvc.perform(post("/api/lectures/7/cancel").with(studentAuth()))
@@ -85,6 +95,7 @@ class LectureCancelControllerTest {
     void cancelAtRegOpenBoundaryReturns200() throws Exception {
         Lecture lecture = lecture(NOW, Instant.parse("2026-12-05T07:30:00Z"), 5);
         when(lectureMapper.lockLectureById(7L)).thenReturn(lecture);
+        when(registrationMapper.findByLectureAndStudent(7L, STUDENT_ID)).thenReturn(registration());
         when(registrationMapper.deleteByLectureAndStudent(7L, STUDENT_ID)).thenReturn(1);
 
         mockMvc.perform(post("/api/lectures/7/cancel").with(studentAuth()))
@@ -96,6 +107,7 @@ class LectureCancelControllerTest {
     void cancelWithNullRegOpenAtReturns200() throws Exception {
         Lecture lecture = lecture(null, Instant.parse("2026-12-05T07:30:00Z"), 5);
         when(lectureMapper.lockLectureById(7L)).thenReturn(lecture);
+        when(registrationMapper.findByLectureAndStudent(7L, STUDENT_ID)).thenReturn(registration());
         when(registrationMapper.deleteByLectureAndStudent(7L, STUDENT_ID)).thenReturn(1);
 
         mockMvc.perform(post("/api/lectures/7/cancel").with(studentAuth()))
@@ -244,6 +256,17 @@ class LectureCancelControllerTest {
         lecture.setRegDeadline(regDeadline);
         lecture.setCreatedAt(Instant.parse("2026-11-30T09:00:00Z"));
         return lecture;
+    }
+
+    private Registration registration() {
+        Registration registration = new Registration();
+        registration.setId(1L);
+        registration.setLectureId(7L);
+        registration.setStudentId(STUDENT_ID);
+        registration.setSource("direct");
+        registration.setRegisteredAt(NOW);
+        registration.setFirstEnteredAt(NOW);
+        return registration;
     }
 
     private LectureListItem listItem(boolean registered) {

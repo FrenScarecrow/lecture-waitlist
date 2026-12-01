@@ -18,6 +18,12 @@ public interface RegistrationMapper {
     int countByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
 
     /**
+     * 读该学生某场讲座的报名行（2-2 取消审计需在被删前取整行快照写入 {@code audit_log.before}）。
+     * 无该行时返回 {@code null}。
+     */
+    Registration findByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
+
+    /**
      * 硬删除该学生某场讲座的报名行（1-4 取消报名，ADR-004），返回影响行数（0 = 未报名）。
      */
     int deleteByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);

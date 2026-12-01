@@ -71,3 +71,15 @@
 - 列表 `remaining` 的 `GREATEST(0, …)` 超容量裁剪无用例覆盖；当前无路径可超容量，3-1 容量调整时补。
 - 顺序号/标量子查询仅 H2 MySQL 模式验证，无 Testcontainers/真实 MySQL 端到端（规则 19）；本机无 Docker，与 1-1/1-3 同源。
 - 前端 `canJoinWaitlist` 依赖 `Date.now()` 做业务窗口判断（规则 15）；与 1-2/1-4 已 defer 的「客户端时钟」同源。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-2-cancel-promotion.md`
+  summary: 清理 2-2 之前遗留的「学生已报名且仍在候补」孤儿行，并在补位时跳过已报名队首。
+  evidence: 2-2 的 `register()` 已阻止新增孤儿行，但存量孤儿行若为队首，补位会撞 `UNIQUE(lecture_id, student_id)`（取消被 409 回滚、队首持续卡住），若取消者本人是队首则会被立即补回、取消失效；2-2 按批准口径只做互斥不做清理，需 2-3 幂等加固或一次性数据修复处理。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-2-cancel-promotion.md`
+  summary: 收敛测试基础设施：`cancelpromotion-schema.sql` 是 V1 的第三份简化副本，`registrationmapper-schema.sql` 的 `waitlist_entry` 仍用 `DATETIME` 而非 `DATETIME(6)`，H2 URL 继续硬编码在测试类。
+  evidence: 与既有「测试 DDL 与 V1 迁移漂移」同源；2-2 为通知/审计表新增了第三份 schema，漂移面扩大，统一走 Flyway-on-H2 兼容化或 Testcontainers 时一并处理。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-2-cancel-promotion.md`
+  summary: 对真实 MySQL 跑一次「取消 + 补位 + 通知/审计 + 回滚」端到端验证。
+  evidence: 本机无 Docker/DB 凭据，2-2 的 `FOR UPDATE` 队首锁、原子 DELETE 影响行数、通知/审计同事务回滚仅由 H2（MODE=MySQL）覆盖；与 1-1/1-3/2-1 的「无真实 MySQL 端到端」同源。

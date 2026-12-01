@@ -5,7 +5,9 @@ import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AdminController;
 import com.lecturewaitlist.domain.CurrentUser;
 import com.lecturewaitlist.domain.User;
+import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
+import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
@@ -74,6 +76,12 @@ class AuthSecurityTest {
 
     @MockitoBean
     private WaitlistMapper waitlistMapper;
+
+    @MockitoBean
+    private NotificationMapper notificationMapper;
+
+    @MockitoBean
+    private AuditLogMapper auditLogMapper;
 
     @MockitoBean
     private LectureService lectureService;
