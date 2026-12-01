@@ -91,3 +91,6 @@
 - `audit_log.created_at` / `notification.created_at` 为 `DATETIME`（秒），而 `registration.registered_at` / `waitlist_entry.sort_ts` 为 `DATETIME(6)`；2-2 起同一 `now` 会写入两类列，2-5 按时间对账存在亚秒偏差。修复需新增迁移，超出 2-2「不新增迁移」边界。
 - `register()` 在 `lockLectureById` 之前取 `now`，与 `cancelRegistration()`/`joinWaitlist()` 的「锁后取 now」不一致（1-3 既有代码，本故事未改该行；`registered_at` 轻微偏早，无用户可见影响）。
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-3-promotion-idempotency.md`
+  summary: 非队首的历史孤儿候补行（已报名且仍在候补）未被 2-3 运行期自愈覆盖，仍会出现在顺序号展示中直到成为队首或 2-4 截止清空。
+  evidence: 2-3 的 `promoteOne()` 只清理成为队首的孤儿行，`cancelRegistration()` 只清理取消者自己的脏行；其余存量脏行（2-2 之前 `register()` 未校验「已候补」造成）需一次性数据修复。2-2 遗留的「存量孤儿候补行」条目由此仅部分解决。

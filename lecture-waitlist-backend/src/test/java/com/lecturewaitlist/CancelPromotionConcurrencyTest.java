@@ -10,6 +10,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -27,11 +29,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 2-2 补位并发幂等（NFR-2/规则 18/19）：并发触发取消只补一人，不二次补位。
+ * 2-2/2-3 补位并发幂等（NFR-2/规则 18/19）：并发触发取消只补一人，不二次补位。
  * 环境：无 Docker/本地 MySQL，用 H2（MODE=MySQL）+ 真实 Hikari 连接池近似 InnoDB 行锁；
- * 写事务第一步 {@code SELECT ... FOR UPDATE} 锁 lecture 行串行化，队首原子消费（DELETE 影响行数=1）兜底幂等。
+ * 写事务第一步 {@code SELECT ... FOR UPDATE} 锁 lecture 行串行化，队首原子消费（DELETE 影响行数=1）兜底幂等；
+ * 2-3 空位守卫（锁内 COUNT ≥ capacity 即返回）使多空位并发释放只按实际空位数补入。
  */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:cancelpromotionconcurrency;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=60000",
@@ -45,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CancelPromotionConcurrencyTest {
 
     private static final Instant FIRST_ENTERED = Instant.parse("2026-12-01T07:00:00Z");
+    private static final Instant SECOND_ENTERED = Instant.parse("2026-12-01T07:10:00Z");
+    private static final Instant THIRD_ENTERED = Instant.parse("2026-12-01T07:20:00Z");
     private static final DateTimeFormatter UTC_TEXT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
@@ -59,6 +65,9 @@ class CancelPromotionConcurrencyTest {
 
     @Autowired
     private Clock clock;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void duplicateCancelOfSameRegistrationPromotesOnlyOnce() throws Exception {
@@ -107,6 +116,74 @@ class CancelPromotionConcurrencyTest {
         assertEquals(2, auditCount(lectureId, "cancel"));
     }
 
+    @Test
+    void threeConcurrentCancelsWithThreeWaitlistersPromoteAllInQueueOrder() throws Exception {
+        Long lectureId = createLecture(3);
+        insertRegistration(lectureId, 1L);
+        insertRegistration(lectureId, 2L);
+        insertRegistration(lectureId, 3L);
+        insertWaitlist(lectureId, 101L, "normal", SECOND_ENTERED);
+        insertWaitlist(lectureId, 102L, "front", THIRD_ENTERED);   // front 优先
+        insertWaitlist(lectureId, 103L, "normal", FIRST_ENTERED);
+
+        List<String> results = runAll(List.of(
+                () -> cancel(lectureId, 1L),
+                () -> cancel(lectureId, 2L),
+                () -> cancel(lectureId, 3L)));
+
+        assertEquals(List.of("OK", "OK", "OK"), results, "三个不同报名并发取消都应成功");
+
+        // 三个空位恰被三个候补填满：无重无漏，全部为 promoted。
+        assertEquals(3, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ?", lectureId));
+        assertEquals(List.of(101L, 102L, 103L), jdbcTemplate.queryForList(
+                "SELECT student_id FROM registration WHERE lecture_id = ? ORDER BY student_id",
+                Long.class, lectureId));
+        assertEquals(3, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ? AND source = 'promoted'",
+                lectureId));
+        assertEquals(0, count("SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = ?", lectureId));
+        assertEquals(3, count("SELECT COUNT(*) FROM notification"));
+        assertEquals(1, count("SELECT COUNT(*) FROM notification WHERE user_id = ?", 101L));
+        assertEquals(1, count("SELECT COUNT(*) FROM notification WHERE user_id = ?", 102L));
+        assertEquals(1, count("SELECT COUNT(*) FROM notification WHERE user_id = ?", 103L));
+        assertEquals(3, auditCount(lectureId, "promote"));
+        assertEquals(3, auditCount(lectureId, "cancel"));
+
+        // 锁串行下每次取当前队首：front 102 → normal 中 sort_ts 最早 103 → 101。
+        List<String> promoteBefores = jdbcTemplate.queryForList(
+                "SELECT before FROM audit_log WHERE lecture_id = ? AND action = 'promote' ORDER BY id",
+                String.class, lectureId);
+        assertEquals(3, promoteBefores.size());
+        assertTrue(promoteBefores.get(0).contains("\"studentId\":102"));
+        assertTrue(promoteBefores.get(1).contains("\"studentId\":103"));
+        assertTrue(promoteBefores.get(2).contains("\"studentId\":101"));
+    }
+
+    @Test
+    void twoConcurrentTriggersForSameSlotPromoteExactlyOnce() throws Exception {
+        // 容量 1、无报名、1 名候补：两个触发者各自开事务锁 lecture 行并调用 promoteOne()，
+        // 空位守卫 + 锁串行下恰一个补位成功（true），另一个返回 false，不二次补位。
+        Long lectureId = createLecture(1);
+        insertWaitlist(lectureId, 101L);
+
+        List<String> results = runAll(List.of(
+                () -> promote(lectureId),
+                () -> promote(lectureId)));
+
+        Collections.sort(results);
+        assertEquals(List.of("FALSE", "OK"), results, "同一空位被双触发：恰一个成功、一个守卫拒绝");
+
+        assertEquals(1, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ?", lectureId));
+        assertEquals(101L, jdbcTemplate.queryForObject(
+                "SELECT student_id FROM registration WHERE lecture_id = ?", Long.class, lectureId));
+        assertEquals("promoted", jdbcTemplate.queryForObject(
+                "SELECT source FROM registration WHERE lecture_id = ?", String.class, lectureId));
+        assertEquals(0, count("SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = ?", lectureId));
+        assertEquals(1, count("SELECT COUNT(*) FROM notification"));
+        assertEquals(101L, jdbcTemplate.queryForObject("SELECT user_id FROM notification", Long.class));
+        assertEquals(1, auditCount(lectureId, "promote"));
+        assertEquals(0, auditCount(lectureId, "cancel"));
+    }
+
     private String cancel(Long lectureId, Long studentId) {
         try {
             lectureService.cancelRegistration(lectureId, studentId);
@@ -114,6 +191,17 @@ class CancelPromotionConcurrencyTest {
         } catch (BizException e) {
             return e.getCode();
         }
+    }
+
+    /**
+     * 模拟补位触发者：各自开事务，第一步按规则 3/17 锁 lecture 行，再调用不加 {@code @Transactional} 的补位入口。
+     */
+    private String promote(Long lectureId) {
+        Boolean promoted = new TransactionTemplate(transactionManager).execute(status -> {
+            Lecture lecture = lectureMapper.lockLectureById(lectureId);
+            return lectureService.promoteOne(lecture, clock.instant());
+        });
+        return Boolean.TRUE.equals(promoted) ? "OK" : "FALSE";
     }
 
     private List<String> runAll(List<Callable<String>> tasks) throws Exception {
@@ -162,11 +250,15 @@ class CancelPromotionConcurrencyTest {
     }
 
     private void insertWaitlist(Long lectureId, Long studentId) {
-        String utc = UTC_TEXT.format(FIRST_ENTERED);
+        insertWaitlist(lectureId, studentId, "normal", FIRST_ENTERED);
+    }
+
+    private void insertWaitlist(Long lectureId, Long studentId, String cohort, Instant sortTs) {
+        String utc = UTC_TEXT.format(sortTs);
         jdbcTemplate.update("INSERT INTO `waitlist_entry` " +
                         "(`lecture_id`, `student_id`, `cohort`, `sort_ts`, `joined_at`) " +
-                        "VALUES (?, ?, 'normal', ?, ?)",
-                lectureId, studentId, utc, utc);
+                        "VALUES (?, ?, ?, ?, ?)",
+                lectureId, studentId, cohort, utc, utc);
     }
 
     private int count(String sql, Object... args) {

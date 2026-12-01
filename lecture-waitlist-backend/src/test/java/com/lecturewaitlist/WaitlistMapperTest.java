@@ -27,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * WaitlistMapper SQL/列映射切片测试（H2 MySQL 兼容模式，不连真实 MySQL）。
  * 验证 insert 写对各列（含 DATETIME→UTC Instant 回读）、countByLectureAndStudent 查重、
- * findSeqNumber 读时 ROW_NUMBER 顺序号（front 优先于 normal，normal 内部按 sort_ts 升序）。
+ * findSeqNumber 读时 ROW_NUMBER 顺序号（front 优先于 normal，normal 内部按 sort_ts 升序）、
+ * deleteByLectureAndStudent 按 (lecture_id, student_id) 精确删除并返回影响行数（2-3 孤儿清理）。
  */
 @MybatisTest(properties = "spring.flyway.enabled=false")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -145,6 +146,28 @@ class WaitlistMapperTest {
         assertEquals(0, jdbc().queryForObject(
                 "SELECT COUNT(*) FROM waitlist_entry WHERE id = ?", Integer.class, entry.getId()));
         assertEquals(0, waitlistMapper.deleteByIdAndLecture(entry.getId(), 1L));
+    }
+
+    @Test
+    void deleteByLectureAndStudentReturnsAffectedRowsAndRequiresLectureMatch() {
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:00:00Z");
+        insertWaitlistEntry(1L, 102L, "normal", "2026-12-01T08:01:00Z");
+        insertWaitlistEntry(2L, 101L, "normal", "2026-12-01T08:02:00Z");
+
+        // lecture_id 不匹配或 student 不匹配均不删除任何行。
+        assertEquals(0, waitlistMapper.deleteByLectureAndStudent(2L, 102L));
+        assertEquals(0, waitlistMapper.deleteByLectureAndStudent(3L, 101L));
+        assertEquals(0, waitlistMapper.deleteByLectureAndStudent(1L, 999L));
+        assertEquals(3, jdbc().queryForObject("SELECT COUNT(*) FROM waitlist_entry", Integer.class));
+
+        // 精确 (lecture_id, student_id) 删除 1 行；其他讲座的同学生不受影响，重复删除为 0。
+        assertEquals(1, waitlistMapper.deleteByLectureAndStudent(1L, 101L));
+        assertEquals(0, waitlistMapper.deleteByLectureAndStudent(1L, 101L));
+        assertEquals(2, jdbc().queryForObject("SELECT COUNT(*) FROM waitlist_entry", Integer.class));
+        assertEquals(1, jdbc().queryForObject(
+                "SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = 2 AND student_id = 101", Integer.class));
+        assertEquals(1, jdbc().queryForObject(
+                "SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = 1 AND student_id = 102", Integer.class));
     }
 
     private void insertWaitlistEntry(Long lectureId, Long studentId, String cohort, String sortTs) {

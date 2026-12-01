@@ -35,6 +35,8 @@ import java.util.Map;
  * 加入候补（2-1）：写事务第一步锁 {@code lecture} 行后校验窗口/满员/查重，再写 {@code waitlist_entry} 并返回读时顺序号。
  * 取消触发补位（2-2）：取消同一事务内写 cancel 审计并调用唯一补位入口 {@link #promoteOne(Lecture, Instant)}，
  * 锁候补队首、原子消费后写 promoted 报名 + 补位通知 + promote 审计；{@code register()} 拒绝已候补学生直报。
+ * 补位幂等与孤儿自愈（2-3）：{@link #promoteOne(Lecture, Instant)} 锁内先做「无空位即返回」守卫，
+ * 队首已报名时删除脏候补行并取下一位；{@link #cancelRegistration(Long, Long)} 补位前删除取消者自己的脏候补行。
  * 规则 2：写操作在 {@code @Transactional} 内完成；规则 19：时间经 {@link Clock}，禁止直接 now()。
  */
 @Service
@@ -176,10 +178,11 @@ public class LectureService {
     }
 
     /**
-     * 取消报名（1-4 + 2-2）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、硬删除该学生的报名行（ADR-004）。
+     * 取消报名（1-4 + 2-2 + 2-3）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、硬删除该学生的报名行（ADR-004）。
      * 删 0 行 = 未报名 → 404；讲座不存在（锁行返回空）→ 404；窗口外 → 409 {@code REG_WINDOW_CLOSED}。
-     * 删行成功后在同一事务内写 cancel 审计并调用 {@link #promoteOne(Lecture, Instant)}：有候补者则队首补为
-     * {@code promoted}（报名总数不变），无候补者仅释放名额；审计/通知失败整体回滚（规则 10/ADR-009）。
+     * 删行成功后在同一事务内删除取消者自己的脏候补行（互斥不变量：避免其作为队首被立即补回），写 cancel 审计，
+     * 再调用 {@link #promoteOne(Lecture, Instant)}：有候补者则队首补为 {@code promoted}（报名总数不变），
+     * 无候补者仅释放名额；审计/通知失败整体回滚（规则 10/ADR-009）。孤儿清理不写通知/审计。
      */
     @Transactional
     public void cancelRegistration(Long lectureId, Long studentId) {
@@ -210,6 +213,10 @@ public class LectureService {
             throw new BizException("NOT_FOUND", "未报名该讲座", HttpStatus.NOT_FOUND);
         }
 
+        // 2-3 互斥不变量：报名已删，取消者若还残留脏候补行（历史上「既报名又候补」），补位前先删除，
+        // 否则其可能在队首被立即补回（自补），取消形同无效。影响行数 0 表示无脏行，属正常。
+        waitlistMapper.deleteByLectureAndStudent(lectureId, studentId);
+
         // 取消审计与取消同事务：actor = 取消学生，before = 被删报名行整行快照。
         Map<String, Object> cancelBefore = new LinkedHashMap<>();
         cancelBefore.put("id", canceled.getId());
@@ -233,69 +240,92 @@ public class LectureService {
     }
 
     /**
-     * 唯一补位入口（2-2，规则 4/5）：取候补队首并原子消费，成功则写 promoted 报名 + 补位通知 + promote 审计。
+     * 唯一补位入口（2-2/2-3，规则 4/5）：锁内先做空位幂等守卫，再取候补队首并原子消费，成功则写
+     * promoted 报名 + 补位通知 + promote 审计。
      * <strong>不加 {@code @Transactional}</strong>：必须加入调用方事务（此时调用方已持有 {@code lecture} 行锁），
-     * 取消与 3-1 扩容复用同一方法。无候补者或原子消费影响行数 ≠ 1 时返回 {@code false}，不 INSERT（规则 18，幂等落点）；
+     * 取消与 3-1 扩容复用同一方法。
+     * <p>2-3 幂等守卫：{@code COUNT(registration) ≥ capacity} 说明当前没有真实空位（重复触发/重试/扩容重放），
+     * 直接返回 {@code false}，不取向、不消费、不写任何行；锁内派生计数是权威有效数（规则 6/ADR-004）。
+     * <p>2-3 孤儿自愈：队首学生若已有 registration（历史遗留「已报名且仍在候补」脏行），先删除该候补行
+     * （影响行数 ≠ 1 返回 {@code false}），继续取新队首，使唯一约束不会被撞上、队首不再永久卡住；清理不写通知/审计。
+     * <p>每次调用最多补 1 人；无候补、原子消费影响行数 ≠ 1 时返回 {@code false}，不 INSERT（规则 18）；
      * 成功补入返回 {@code true}（3-1 扩容据此判断是否补到人）。
      * 补位报名 {@code source='promoted'}、{@code registered_at=now}、{@code first_entered_at=候补行 sort_ts}（ADR-004/007）。
      */
     public boolean promoteOne(Lecture lecture, Instant now) {
         Long lectureId = lecture.getId();
-        WaitlistEntry head = waitlistMapper.selectHeadForUpdate(lectureId);
-        if (head == null) {
+
+        // 2-3 幂等守卫：锁内派生计数已达容量 = 没有真实空位，重复触发直接返回，不消费、不写行。
+        if (registrationMapper.countByLecture(lectureId) >= lecture.getCapacity()) {
             return false;
         }
 
-        if (waitlistMapper.deleteByIdAndLecture(head.getId(), lectureId) != 1) {
-            return false;
+        // 每次调用最多补 1 人；孤儿队首删除后继续取新队首（每次删除使队列前进，有限循环）。
+        while (true) {
+            WaitlistEntry head = waitlistMapper.selectHeadForUpdate(lectureId);
+            if (head == null) {
+                return false;
+            }
+
+            // 2-3 孤儿自愈：队首已报名却仍在候补，删脏行后取下一位，避免 INSERT 撞唯一约束、队首永久卡住。
+            if (registrationMapper.countByLectureAndStudent(lectureId, head.getStudentId()) > 0) {
+                if (waitlistMapper.deleteByIdAndLecture(head.getId(), lectureId) != 1) {
+                    return false;
+                }
+                continue;
+            }
+
+            if (waitlistMapper.deleteByIdAndLecture(head.getId(), lectureId) != 1) {
+                return false;
+            }
+
+            Registration registration = new Registration();
+            registration.setLectureId(lectureId);
+            registration.setStudentId(head.getStudentId());
+            registration.setSource(SOURCE_PROMOTED);
+            registration.setRegisteredAt(now);
+            registration.setFirstEnteredAt(head.getSortTs());
+            registrationMapper.insert(registration);
+
+            Notification notification = new Notification();
+            notification.setUserId(head.getStudentId());
+            notification.setText("您已补位成功：《" + lecture.getTitle() + "》");
+            notification.setIsRead(false);
+            notification.setCreatedAt(now);
+            notificationMapper.insert(notification);
+
+            Map<String, Object> waitlistBefore = new LinkedHashMap<>();
+            waitlistBefore.put("id", head.getId());
+            waitlistBefore.put("lectureId", head.getLectureId());
+            waitlistBefore.put("studentId", head.getStudentId());
+            waitlistBefore.put("cohort", head.getCohort());
+            waitlistBefore.put("sortTs", head.getSortTs() == null ? null : head.getSortTs().toString());
+            waitlistBefore.put("joinedAt", head.getJoinedAt() == null ? null : head.getJoinedAt().toString());
+
+            Map<String, Object> registrationAfter = new LinkedHashMap<>();
+            registrationAfter.put("id", registration.getId());
+            registrationAfter.put("lectureId", registration.getLectureId());
+            registrationAfter.put("studentId", registration.getStudentId());
+            registrationAfter.put("source", registration.getSource());
+            registrationAfter.put("registeredAt", registration.getRegisteredAt() == null
+                    ? null : registration.getRegisteredAt().toString());
+            registrationAfter.put("firstEnteredAt", registration.getFirstEnteredAt() == null
+                    ? null : registration.getFirstEnteredAt().toString());
+
+            AuditLog promoteAudit = new AuditLog();
+            promoteAudit.setActorId(null);
+            promoteAudit.setActorType(ACTOR_TYPE_SYSTEM);
+            promoteAudit.setLectureId(lectureId);
+            promoteAudit.setAction(ACTION_PROMOTE);
+            promoteAudit.setSeq(1);
+            promoteAudit.setCohort(head.getCohort());
+            promoteAudit.setSortTs(head.getSortTs());
+            promoteAudit.setBefore(toJson(waitlistBefore));
+            promoteAudit.setAfter(toJson(registrationAfter));
+            promoteAudit.setCreatedAt(now);
+            auditLogMapper.insert(promoteAudit);
+            return true;
         }
-
-        Registration registration = new Registration();
-        registration.setLectureId(lectureId);
-        registration.setStudentId(head.getStudentId());
-        registration.setSource(SOURCE_PROMOTED);
-        registration.setRegisteredAt(now);
-        registration.setFirstEnteredAt(head.getSortTs());
-        registrationMapper.insert(registration);
-
-        Notification notification = new Notification();
-        notification.setUserId(head.getStudentId());
-        notification.setText("您已补位成功：《" + lecture.getTitle() + "》");
-        notification.setIsRead(false);
-        notification.setCreatedAt(now);
-        notificationMapper.insert(notification);
-
-        Map<String, Object> waitlistBefore = new LinkedHashMap<>();
-        waitlistBefore.put("id", head.getId());
-        waitlistBefore.put("lectureId", head.getLectureId());
-        waitlistBefore.put("studentId", head.getStudentId());
-        waitlistBefore.put("cohort", head.getCohort());
-        waitlistBefore.put("sortTs", head.getSortTs() == null ? null : head.getSortTs().toString());
-        waitlistBefore.put("joinedAt", head.getJoinedAt() == null ? null : head.getJoinedAt().toString());
-
-        Map<String, Object> registrationAfter = new LinkedHashMap<>();
-        registrationAfter.put("id", registration.getId());
-        registrationAfter.put("lectureId", registration.getLectureId());
-        registrationAfter.put("studentId", registration.getStudentId());
-        registrationAfter.put("source", registration.getSource());
-        registrationAfter.put("registeredAt", registration.getRegisteredAt() == null
-                ? null : registration.getRegisteredAt().toString());
-        registrationAfter.put("firstEnteredAt", registration.getFirstEnteredAt() == null
-                ? null : registration.getFirstEnteredAt().toString());
-
-        AuditLog promoteAudit = new AuditLog();
-        promoteAudit.setActorId(null);
-        promoteAudit.setActorType(ACTOR_TYPE_SYSTEM);
-        promoteAudit.setLectureId(lectureId);
-        promoteAudit.setAction(ACTION_PROMOTE);
-        promoteAudit.setSeq(1);
-        promoteAudit.setCohort(head.getCohort());
-        promoteAudit.setSortTs(head.getSortTs());
-        promoteAudit.setBefore(toJson(waitlistBefore));
-        promoteAudit.setAfter(toJson(registrationAfter));
-        promoteAudit.setCreatedAt(now);
-        auditLogMapper.insert(promoteAudit);
-        return true;
     }
 
     /**

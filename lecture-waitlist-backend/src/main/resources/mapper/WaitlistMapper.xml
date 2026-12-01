@@ -36,6 +36,14 @@
           AND `lecture_id` = #{lectureId}
     </delete>
 
+    <!-- 2-3 孤儿自愈：按 (lecture_id, student_id) 删除脏候补行，返回影响行数 -->
+    <delete id="deleteByLectureAndStudent">
+        DELETE
+        FROM `waitlist_entry`
+        WHERE `lecture_id` = #{lectureId}
+          AND `student_id` = #{studentId}
+    </delete>
+
     <!-- 规则 12：顺序号读时用 ROW_NUMBER() 按 (cohort, sort_ts, id) 计算，不落库；front 数值优先级 0 排最前，id 兜底同时间戳 -->
     <select id="findSeqNumber" resultType="int">
         SELECT seq
