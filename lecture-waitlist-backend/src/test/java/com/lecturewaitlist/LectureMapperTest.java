@@ -280,6 +280,47 @@ class LectureMapperTest {
         assertTrue(items.isEmpty());
     }
 
+    @Test
+    void findExpiredWaitlistIdsReturnsExpiredWithWaitlistOrderedByDeadlineThenId() {
+        Lecture expiredEarly = lectureWithDeadline("过期早", "2026-12-05T07:00:00Z");
+        Lecture expiredLate = lectureWithDeadline("过期晚", "2026-12-05T08:00:00Z");
+        Lecture expiredNoWaitlist = lectureWithDeadline("过期无候补", "2026-12-05T06:00:00Z");
+        Lecture unexpired = lectureWithDeadline("未到期", "2026-12-06T07:30:00Z");
+        lectureMapper.insert(expiredEarly);
+        lectureMapper.insert(expiredLate);
+        lectureMapper.insert(expiredNoWaitlist);
+        lectureMapper.insert(unexpired);
+
+        insertWaitlistEntry(expiredEarly.getId(), 1L);
+        insertWaitlistEntry(expiredLate.getId(), 2L);
+        insertWaitlistEntry(unexpired.getId(), 3L);
+
+        List<Long> ids = lectureMapper.findExpiredWaitlistIds(Instant.parse("2026-12-06T00:00:00Z"), 20);
+
+        // 按 reg_deadline 升序；无候补行/未到期的讲座被过滤。
+        assertEquals(List.of(expiredEarly.getId(), expiredLate.getId()), ids);
+
+        // LIMIT 生效：每轮最多处理 limit 场。
+        assertEquals(List.of(expiredEarly.getId()),
+                lectureMapper.findExpiredWaitlistIds(Instant.parse("2026-12-06T00:00:00Z"), 1));
+
+        // 截止时刻相等不算过期（扫描条件为严格 reg_deadline < now）。
+        assertTrue(lectureMapper.findExpiredWaitlistIds(
+                Instant.parse("2026-12-05T07:00:00Z"), 20).isEmpty());
+    }
+
+    private Lecture lectureWithDeadline(String title, String regDeadline) {
+        Lecture lecture = new Lecture();
+        lecture.setTitle(title);
+        lecture.setStartAt(Instant.parse("2026-12-07T08:00:00Z"));
+        lecture.setEndAt(Instant.parse("2026-12-07T10:00:00Z"));
+        lecture.setCapacity(10);
+        lecture.setRegOpenAt(Instant.parse("2026-11-30T09:00:00Z"));
+        lecture.setRegDeadline(Instant.parse(regDeadline));
+        lecture.setCreatedAt(Instant.parse("2026-11-30T09:00:00Z"));
+        return lecture;
+    }
+
     private Lecture lecture(String title, String startAt, String endAt, int capacity) {
         Lecture lecture = new Lecture();
         lecture.setTitle(title);

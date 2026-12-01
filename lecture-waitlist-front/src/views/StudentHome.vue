@@ -80,6 +80,13 @@
                 :loading="joiningId === row.id"
                 @click="joinWaitlist(row)"
               >加入候补</el-button>
+              <el-button
+                v-else-if="canLeaveWaitlist(row)"
+                type="warning"
+                size="small"
+                :loading="leavingId === row.id"
+                @click="leaveWaitlist(row)"
+              >退出候补</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -118,6 +125,7 @@ const error = ref('')
 const registeringId = ref<number | null>(null)
 const cancellingId = ref<number | null>(null)
 const joiningId = ref<number | null>(null)
+const leavingId = ref<number | null>(null)
 
 async function loadLectures() {
   loading.value = true
@@ -190,9 +198,29 @@ async function joinWaitlist(row: LectureItem) {
   }
 }
 
-// 报名中且有余量且未报名才显示报名按钮（业务边界判断由后端兜底，前端只做展示态派生）。
+async function leaveWaitlist(row: LectureItem) {
+  leavingId.value = row.id
+  try {
+    await request<void>(`/api/lectures/${row.id}/leave-waitlist`, { method: 'POST' })
+    ElMessage.success('已退出候补')
+  } catch (e) {
+    ElMessage.error(e instanceof ApiError ? e.message : '退出候补失败，请稍后重试')
+  }
+
+  // 退出后刷新列表以更新「已候补」标记（失败提示优先于刷新错误区）；
+  // 刷新完成前保持按钮 loading，避免 waitlisted 尚未回填时重复点击再次 POST。
+  try {
+    await loadLectures()
+  } catch {
+    // loadLectures 已内部捕获并置 error，这里只做兜底
+  } finally {
+    leavingId.value = null
+  }
+}
+
+// 报名中且有余量且未报名且未候补才显示报名按钮（脏态「未满 + 已候补」应走退出候补，避免必得 409）。
 function canRegister(row: LectureItem): boolean {
-  return !row.registered && regStatus(row).state === 'open' && row.remaining > 0
+  return !row.registered && !row.waitlisted && regStatus(row).state === 'open' && row.remaining > 0
 }
 
 // 已报名且在报名窗口内才显示取消按钮（取消窗口与报名一致）。
@@ -203,6 +231,11 @@ function canCancel(row: LectureItem): boolean {
 // 满员且未报名且未候补且窗口内才显示「加入候补」（满员/窗口/查重由后端兜底，前端只做展示态派生）。
 function canJoinWaitlist(row: LectureItem): boolean {
   return !row.registered && !row.waitlisted && regStatus(row).state === 'open' && row.remaining <= 0
+}
+
+// 已候补、未报名且在报名窗口内才显示「退出候补」（窗口/候补状态由后端兜底，前端只做展示态派生）。
+function canLeaveWaitlist(row: LectureItem): boolean {
+  return row.waitlisted && !row.registered && regStatus(row).state === 'open'
 }
 
 // 规则 7：展示层转 Asia/Shanghai；业务边界判断由后端完成，前端只做展示态派生。

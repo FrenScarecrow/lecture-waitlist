@@ -94,3 +94,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-promotion-idempotency.md`
   summary: 非队首的历史孤儿候补行（已报名且仍在候补）未被 2-3 运行期自愈覆盖，仍会出现在顺序号展示中直到成为队首或 2-4 截止清空。
   evidence: 2-3 的 `promoteOne()` 只清理成为队首的孤儿行，`cancelRegistration()` 只清理取消者自己的脏行；其余存量脏行（2-2 之前 `register()` 未校验「已候补」造成）需一次性数据修复。2-2 遗留的「存量孤儿候补行」条目由此仅部分解决。
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-4-leave-waitlist-deadline-clearing.md`
+  summary: FR-10「报名截止后 1 分钟内清空」与规则 16「每轮最多 20 场、fixedDelay 60s」在同时到期讲座超过 20 场时冲突，尾部场次要等到下一轮（超过 1 分钟）。
+  evidence: 21 场到期用例即断言首轮清 20 场、次轮清第 21 场；单机课程规模下少见，但需求表述与规则上限口径不一致，需在产品/规则层决定（改为 best-effort 表述，或调整每轮上限/调度方式）。

@@ -18,6 +18,29 @@
           AND `student_id` = #{studentId}
     </select>
 
+    <!-- 2-4 退出候补：删除前取整行快照（audit_log.before） -->
+    <select id="findByLectureAndStudent" resultType="com.lecturewaitlist.domain.WaitlistEntry">
+        SELECT *
+        FROM `waitlist_entry`
+        WHERE `lecture_id` = #{lectureId}
+          AND `student_id` = #{studentId}
+    </select>
+
+    <!-- 2-4 截止清空：按 (cohort, sort_ts, id) 取全部候补行，顺序与读时 ROW_NUMBER 同口径 -->
+    <select id="findByLectureOrdered" resultType="com.lecturewaitlist.domain.WaitlistEntry">
+        SELECT *
+        FROM `waitlist_entry`
+        WHERE `lecture_id` = #{lectureId}
+        ORDER BY CASE `cohort` WHEN 'front' THEN 0 ELSE 1 END, `sort_ts`, `id`
+    </select>
+
+    <!-- 规则 16：整场清空，影响行数为 0 时幂等跳过 -->
+    <delete id="deleteByLecture">
+        DELETE
+        FROM `waitlist_entry`
+        WHERE `lecture_id` = #{lectureId}
+    </delete>
+
     <!-- 2-2 补位：取队首并 FOR UPDATE 锁候补行；排序键与顺序号一致（front 优先、sort_ts、id 兜底） -->
     <select id="selectHeadForUpdate" resultType="com.lecturewaitlist.domain.WaitlistEntry">
         SELECT *

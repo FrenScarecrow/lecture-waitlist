@@ -37,6 +37,8 @@ import java.util.Map;
  * 锁候补队首、原子消费后写 promoted 报名 + 补位通知 + promote 审计；{@code register()} 拒绝已候补学生直报。
  * 补位幂等与孤儿自愈（2-3）：{@link #promoteOne(Lecture, Instant)} 锁内先做「无空位即返回」守卫，
  * 队首已报名时删除脏候补行并取下一位；{@link #cancelRegistration(Long, Long)} 补位前删除取消者自己的脏候补行。
+ * 退出候补与截止清空（2-4）：{@link #leaveWaitlist(Long, Long)} 锁行、校验窗口、删该学生候补行并写 leave 审计，
+ * 不产生空位、不触发补位；{@link #clearExpiredWaitlist(Long)} 逐场锁行，先删候补行、再逐行写「未入选」通知与 clear 审计。
  * 规则 2：写操作在 {@code @Transactional} 内完成；规则 19：时间经 {@link Clock}，禁止直接 now()。
  */
 @Service
@@ -49,6 +51,8 @@ public class LectureService {
     private static final String SOURCE_PROMOTED = "promoted";
     private static final String ACTION_CANCEL = "cancel";
     private static final String ACTION_PROMOTE = "promote";
+    private static final String ACTION_LEAVE = "leave";
+    private static final String ACTION_CLEAR = "clear";
     private static final String ACTOR_TYPE_USER = "user";
     private static final String ACTOR_TYPE_SYSTEM = "system";
 
@@ -294,13 +298,7 @@ public class LectureService {
             notification.setCreatedAt(now);
             notificationMapper.insert(notification);
 
-            Map<String, Object> waitlistBefore = new LinkedHashMap<>();
-            waitlistBefore.put("id", head.getId());
-            waitlistBefore.put("lectureId", head.getLectureId());
-            waitlistBefore.put("studentId", head.getStudentId());
-            waitlistBefore.put("cohort", head.getCohort());
-            waitlistBefore.put("sortTs", head.getSortTs() == null ? null : head.getSortTs().toString());
-            waitlistBefore.put("joinedAt", head.getJoinedAt() == null ? null : head.getJoinedAt().toString());
+            Map<String, Object> waitlistBefore = waitlistSnapshot(head);
 
             Map<String, Object> registrationAfter = new LinkedHashMap<>();
             registrationAfter.put("id", registration.getId());
@@ -384,6 +382,127 @@ public class LectureService {
         return waitlistMapper.findSeqNumber(lectureId, studentId);
     }
 
+    /**
+     * 退出候补（2-4，FR-10）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、取快照、删行、写审计。
+     * 窗口与报名一致：{@code reg_open_at ≤ now < reg_deadline}；窗口外 409 {@code REG_WINDOW_CLOSED}。
+     * 讲座不存在或未候补 → 404 {@code NOT_FOUND}，不写任何行。
+     * <p>退出只硬删除该学生的候补行（ADR-004）：不写通知、不调 {@link #promoteOne(Lecture, Instant)}、报名数不变——
+     * 退出不产生空位，补位唯一入口仍只有取消报名/扩容触发的 {@code promoteOne()}。
+     * 审计与删除同事务（规则 10）：{@code action='leave'}、{@code actor_type='user'}、{@code actor_id=学生}、
+     * {@code seq=删除前顺序号}（2-5 按 seq/cohort/sort_ts 还原队列）、{@code before}=候补行整行 JSON。
+     */
+    @Transactional
+    public void leaveWaitlist(Long lectureId, Long studentId) {
+        // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行。
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+        if (lecture == null) {
+            throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
+        }
+
+        // 锁后取 now：锁等待期间时间可能前进，窗口判定以实际持锁时刻为准（规则 7/19）。
+        Instant now = clock.instant();
+
+        // 退出窗口与报名一致：reg_open_at ≤ now < reg_deadline；reg_open_at 为空表示发布即开放（无下限）。
+        if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
+            throw new BizException("REG_WINDOW_CLOSED", "退出候补尚未开始", HttpStatus.CONFLICT);
+        }
+        if (!now.isBefore(lecture.getRegDeadline())) {
+            throw new BizException("REG_WINDOW_CLOSED", "退出候补已截止", HttpStatus.CONFLICT);
+        }
+
+        WaitlistEntry entry = waitlistMapper.findByLectureAndStudent(lectureId, studentId);
+        if (entry == null) {
+            throw new BizException("NOT_FOUND", "未加入候补", HttpStatus.NOT_FOUND);
+        }
+
+        // seq 必须在删除前计算：删除后队列中已无该行，无法还原退出时的位置（2-5 追溯口径）。
+        Integer seq = waitlistMapper.findSeqNumber(lectureId, studentId);
+        if (waitlistMapper.deleteByLectureAndStudent(lectureId, studentId) == 0) {
+            throw new BizException("NOT_FOUND", "未加入候补", HttpStatus.NOT_FOUND);
+        }
+
+        // 退出审计与删除同事务：actor = 退出学生，before = 被删候补行整行快照。
+        AuditLog leaveAudit = new AuditLog();
+        leaveAudit.setActorId(studentId);
+        leaveAudit.setActorType(ACTOR_TYPE_USER);
+        leaveAudit.setLectureId(lectureId);
+        leaveAudit.setAction(ACTION_LEAVE);
+        leaveAudit.setSeq(seq);
+        leaveAudit.setCohort(entry.getCohort());
+        leaveAudit.setSortTs(entry.getSortTs());
+        leaveAudit.setBefore(toJson(waitlistSnapshot(entry)));
+        leaveAudit.setCreatedAt(now);
+        auditLogMapper.insert(leaveAudit);
+    }
+
+    /**
+     * 清空某场已过报名截止的候补队列（2-4，规则 16/ADR-011）。由 {@code WaitlistClearScheduler} 逐场调用，
+     * 每场一个独立事务；本方法第一步 {@code FOR UPDATE} 锁 {@code lecture} 行（规则 3/17）。
+     * <p>锁行后讲座已不存在、或 {@code now} 尚未严格晚于 {@code reg_deadline}（扫描结果已过期）→ 跳过，不删不写。
+     * 取候补行按 {@code (cohort, sort_ts, id)} 排序（与读时顺序号同口径），先 {@code DELETE} 全量行，
+     * 影响行数为 0 直接跳过（幂等：重复轮次无副作用）。
+     * <p>删行后逐行写通知 {@code 候补已清空：《title》（未入选）}（{@code is_read=false}）与 {@code action='clear'} 审计
+     * （{@code actor_type='system'}、{@code actor_id=null}、{@code seq=队列序号}），全部与删除同事务（规则 10/ADR-009）。
+     * 若该行学生同时已有 {@code registration}（历史脏行），仍删行并写审计，但不发「未入选」通知。
+     *
+     * @return 是否清空了候补行（{@code false} = 讲座不存在/未到期/已无候补行）
+     */
+    @Transactional
+    public boolean clearExpiredWaitlist(Long lectureId) {
+        // 规则 3/17：每场清空的第一条 SQL 必须是 FOR UPDATE 锁 lecture 行。
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+        if (lecture == null) {
+            return false;
+        }
+
+        // 锁后取 now：扫描与清空之间截止时间可能被改、时钟可能前进；未严格过截止则跳过。
+        Instant now = clock.instant();
+        if (!now.isAfter(lecture.getRegDeadline())) {
+            return false;
+        }
+
+        // 先取快照（按读时顺序号口径排序），删除后仍能逐行还原清空时刻的队列顺序（2-5）。
+        List<WaitlistEntry> entries = waitlistMapper.findByLectureOrdered(lectureId);
+        if (entries.isEmpty()) {
+            return false;
+        }
+
+        // 规则 16：先 DELETE，影响行数为 0 说明已被其他轮次清空，幂等跳过。
+        if (waitlistMapper.deleteByLecture(lectureId) == 0) {
+            return false;
+        }
+
+        int seq = 0;
+        for (WaitlistEntry entry : entries) {
+            seq++;
+
+            // 历史脏行（学生同时已报名）：仍删行/写审计，但不发「未入选」通知，避免误导。
+            boolean alreadyRegistered =
+                    registrationMapper.countByLectureAndStudent(lectureId, entry.getStudentId()) > 0;
+            if (!alreadyRegistered) {
+                Notification notification = new Notification();
+                notification.setUserId(entry.getStudentId());
+                notification.setText("候补已清空：《" + lecture.getTitle() + "》（未入选）");
+                notification.setIsRead(false);
+                notification.setCreatedAt(now);
+                notificationMapper.insert(notification);
+            }
+
+            AuditLog clearAudit = new AuditLog();
+            clearAudit.setActorId(null);
+            clearAudit.setActorType(ACTOR_TYPE_SYSTEM);
+            clearAudit.setLectureId(lectureId);
+            clearAudit.setAction(ACTION_CLEAR);
+            clearAudit.setSeq(seq);
+            clearAudit.setCohort(entry.getCohort());
+            clearAudit.setSortTs(entry.getSortTs());
+            clearAudit.setBefore(toJson(waitlistSnapshot(entry)));
+            clearAudit.setCreatedAt(now);
+            auditLogMapper.insert(clearAudit);
+        }
+        return true;
+    }
+
     private static String deriveStatus(LectureListItem item, Instant now) {
         // ADR-011：已发布 = now < start_at；已开始 = start_at ≤ now < end_at（end_at > now 已由 SQL 保证）
         return now.isBefore(item.getStartAt()) ? STATUS_PUBLISHED : STATUS_STARTED;
@@ -395,6 +514,18 @@ public class LectureService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private Map<String, Object> waitlistSnapshot(WaitlistEntry entry) {
+        // audit_log 无 student_id 列，硬删除后只能靠 before JSON 还原「谁在何时处于队列何处」（2-5 追溯口径）。
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("id", entry.getId());
+        before.put("lectureId", entry.getLectureId());
+        before.put("studentId", entry.getStudentId());
+        before.put("cohort", entry.getCohort());
+        before.put("sortTs", entry.getSortTs() == null ? null : entry.getSortTs().toString());
+        before.put("joinedAt", entry.getJoinedAt() == null ? null : entry.getJoinedAt().toString());
+        return before;
     }
 
     private String toJson(Map<String, Object> snapshot) {

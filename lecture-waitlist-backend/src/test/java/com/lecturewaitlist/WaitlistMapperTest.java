@@ -17,6 +17,7 @@ import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Calendar;
+import java.util.List;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * WaitlistMapper SQL/列映射切片测试（H2 MySQL 兼容模式，不连真实 MySQL）。
  * 验证 insert 写对各列（含 DATETIME→UTC Instant 回读）、countByLectureAndStudent 查重、
  * findSeqNumber 读时 ROW_NUMBER 顺序号（front 优先于 normal，normal 内部按 sort_ts 升序）、
- * deleteByLectureAndStudent 按 (lecture_id, student_id) 精确删除并返回影响行数（2-3 孤儿清理）。
+ * deleteByLectureAndStudent 按 (lecture_id, student_id) 精确删除并返回影响行数（2-3 孤儿清理）、
+ * findByLectureAndStudent 取单行快照、findByLectureOrdered 同口径排序、deleteByLecture 整场删除（2-4 退出/清空）。
  */
 @MybatisTest(properties = "spring.flyway.enabled=false")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -168,6 +170,53 @@ class WaitlistMapperTest {
                 "SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = 2 AND student_id = 101", Integer.class));
         assertEquals(1, jdbc().queryForObject(
                 "SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = 1 AND student_id = 102", Integer.class));
+    }
+
+    @Test
+    void findByLectureAndStudentReturnsExactRowOrNull() {
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:00:00Z");
+        insertWaitlistEntry(2L, 101L, "front", "2026-12-01T09:00:00Z");
+
+        WaitlistEntry entry = waitlistMapper.findByLectureAndStudent(1L, 101L);
+
+        assertNotNull(entry);
+        assertEquals(1L, entry.getLectureId());
+        assertEquals(101L, entry.getStudentId());
+        assertEquals("normal", entry.getCohort());
+        assertEquals(Instant.parse("2026-12-01T08:00:00Z"), entry.getSortTs());
+        assertEquals(Instant.parse("2026-12-01T08:00:00Z"), entry.getJoinedAt());
+
+        // 其他讲座的同学生、本讲座的其他学生均查不到。
+        assertNull(waitlistMapper.findByLectureAndStudent(1L, 999L));
+        assertNull(waitlistMapper.findByLectureAndStudent(3L, 101L));
+    }
+
+    @Test
+    void findByLectureOrderedOrdersFrontThenNormalBySortTsThenId() {
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:03:00Z");
+        insertWaitlistEntry(1L, 102L, "front", "2026-12-01T09:00:00Z"); // front 即使 sort_ts 最晚也排第一
+        insertWaitlistEntry(1L, 103L, "normal", "2026-12-01T08:01:00Z");
+        insertWaitlistEntry(2L, 201L, "normal", "2026-12-01T08:00:00Z"); // 其他讲座不参与
+
+        List<WaitlistEntry> entries = waitlistMapper.findByLectureOrdered(1L);
+
+        assertEquals(List.of(102L, 103L, 101L),
+                entries.stream().map(WaitlistEntry::getStudentId).toList());
+        assertTrue(waitlistMapper.findByLectureOrdered(999L).isEmpty());
+    }
+
+    @Test
+    void deleteByLectureDeletesOnlyThatLectureAndReturnsAffectedRows() {
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:00:00Z");
+        insertWaitlistEntry(1L, 102L, "normal", "2026-12-01T08:01:00Z");
+        insertWaitlistEntry(2L, 101L, "normal", "2026-12-01T08:02:00Z");
+
+        // 整场删除 1 的影响行数为 2，重复删除为 0（幂等），其他讲座不受影响。
+        assertEquals(2, waitlistMapper.deleteByLecture(1L));
+        assertEquals(0, waitlistMapper.deleteByLecture(1L));
+        assertEquals(1, jdbc().queryForObject("SELECT COUNT(*) FROM waitlist_entry", Integer.class));
+        assertEquals(1, jdbc().queryForObject(
+                "SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = 2", Integer.class));
     }
 
     private void insertWaitlistEntry(Long lectureId, Long studentId, String cohort, String sortTs) {

@@ -16,8 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 1-2 学生端讲座列表 / 1-3 报名 / 1-4 取消报名 / 2-1 加入候补（规则 1：Controller 只取参/校验/调 Service/返回）。
- * 落在 {@code /api/**}；报名/取消/加入候补接口由 SecurityConfig 限定 hasRole("student")（规则 14）。
+ * 1-2 学生端讲座列表 / 1-3 报名 / 1-4 取消报名 / 2-1 加入候补 / 2-4 退出候补
+ * （规则 1：Controller 只取参/校验/调 Service/返回）。
+ * 落在 {@code /api/**}；报名/取消/加入候补/退出候补接口由 SecurityConfig 限定 hasRole("student")（规则 14）。
  */
 @RestController
 @RequestMapping("/api/lectures")
@@ -50,6 +51,12 @@ public class LectureController {
     @PostMapping("/{id}/join-waitlist")
     public ApiResponse<Integer> joinWaitlist(@PathVariable("id") Long id, Authentication authentication) {
         return ApiResponse.ok(lectureService.joinWaitlist(id, principalId(authentication)));
+    }
+
+    @PostMapping("/{id}/leave-waitlist")
+    public ApiResponse<Void> leaveWaitlist(@PathVariable("id") Long id, Authentication authentication) {
+        lectureService.leaveWaitlist(id, principalId(authentication));
+        return ApiResponse.ok();
     }
 
     private static Long principalId(Authentication authentication) {

@@ -55,4 +55,18 @@
         FOR UPDATE
     </select>
 
+    <!-- 2-4 截止清空扫描：已过截止且仍有候补行；每轮最多 limit 场，ORDER BY reg_deadline, id 保证推进 -->
+    <select id="findExpiredWaitlistIds" resultType="long">
+        SELECT l.id
+        FROM `lecture` l
+        WHERE l.reg_deadline &lt; #{now}
+          AND EXISTS (
+              SELECT 1
+              FROM `waitlist_entry` w
+              WHERE w.lecture_id = l.id
+          )
+        ORDER BY l.reg_deadline, l.id
+        LIMIT #{limit}
+    </select>
+
 </mapper>
