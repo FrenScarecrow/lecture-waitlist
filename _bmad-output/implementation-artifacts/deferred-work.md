@@ -72,6 +72,8 @@
 - 顺序号/标量子查询仅 H2 MySQL 模式验证，无 Testcontainers/真实 MySQL 端到端（规则 19）；本机无 Docker，与 1-1/1-3 同源。
 - 前端 `canJoinWaitlist` 依赖 `Date.now()` 做业务窗口判断（规则 15）；与 1-2/1-4 已 defer 的「客户端时钟」同源。
 
+## Deferred from: code review of spec-2-2-cancel-promotion (2026-12-01)
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-cancel-promotion.md`
   summary: 清理 2-2 之前遗留的「学生已报名且仍在候补」孤儿行，并在补位时跳过已报名队首。
   evidence: 2-2 的 `register()` 已阻止新增孤儿行，但存量孤儿行若为队首，补位会撞 `UNIQUE(lecture_id, student_id)`（取消被 409 回滚、队首持续卡住），若取消者本人是队首则会被立即补回、取消失效；2-2 按批准口径只做互斥不做清理，需 2-3 幂等加固或一次性数据修复处理。
@@ -83,3 +85,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-cancel-promotion.md`
   summary: 对真实 MySQL 跑一次「取消 + 补位 + 通知/审计 + 回滚」端到端验证。
   evidence: 本机无 Docker/DB 凭据，2-2 的 `FOR UPDATE` 队首锁、原子 DELETE 影响行数、通知/审计同事务回滚仅由 H2（MODE=MySQL）覆盖；与 1-1/1-3/2-1 的「无真实 MySQL 端到端」同源。
+
+- 存量孤儿候补行（学生已报名且仍在候补）为队首时，补位 INSERT 撞 `UNIQUE(lecture_id, student_id)`，`DuplicateKeyException` 经 `GlobalExceptionHandler` 映射 409 `DUPLICATE_KEY`「资源已存在」，取消整体回滚、队首持续卡住；若取消者本人是队首则被立即补回、取消失效。2-2 只做互斥不清理，需 2-3 幂等加固或一次性数据修复。
+- 测试 DDL 漂移扩大：`cancelpromotion-schema.sql` 为 V1 的第三份简化副本且缺 `idx_lecture_reg_deadline`/`idx_registration_lecture_id`/`idx_waitlist_lecture_id`/`idx_notification_user_id`/`idx_audit_log_lecture_id` 索引；`registrationmapper-schema.sql` 的 `waitlist_entry` 仍用 `DATETIME` 而非 `DATETIME(6)`；与既有「测试 DDL 与 V1 漂移」同源，统一走 Flyway-on-H2 兼容化或 Testcontainers 时处理。
+- `audit_log.created_at` / `notification.created_at` 为 `DATETIME`（秒），而 `registration.registered_at` / `waitlist_entry.sort_ts` 为 `DATETIME(6)`；2-2 起同一 `now` 会写入两类列，2-5 按时间对账存在亚秒偏差。修复需新增迁移，超出 2-2「不新增迁移」边界。
+- `register()` 在 `lockLectureById` 之前取 `now`，与 `cancelRegistration()`/`joinWaitlist()` 的「锁后取 now」不一致（1-3 既有代码，本故事未改该行；`registered_at` 轻微偏早，无用户可见影响）。
+

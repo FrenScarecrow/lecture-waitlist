@@ -90,6 +90,41 @@ baseline_commit: d6c1045b10fbf99ede9cf35d83a4c79acb589d0e
 - Given 未报名/窗口外/讲座不存在，when 取消，then 404/409/404 且不触发补位。
 - Given 核查代码，when 检查，then `promoteOne()` 是唯一补位入口、取消事务第一条 SQL 为 `FOR UPDATE` 锁 `lecture`、审计/通知与业务同事务。
 
+### Review Findings
+
+- [x] [Review][Defer] 存量孤儿候补行补位时撞 `UNIQUE(lecture_id, student_id)`（`DuplicateKeyException` → 409 `DUPLICATE_KEY`「资源已存在」、取消整体回滚、队首持续卡住）；取消者本人为队首时被立即补回、取消失效 [lecture-waitlist-backend/src/main/java/com/lecturewaitlist/service/LectureService.java:253] — deferred: 批准口径为「互斥不清理」，需 2-3 幂等加固或一次性数据修复；已登记 deferred-work
+- [x] [Review][Defer] 测试 DDL 漂移：`cancelpromotion-schema.sql` 缺 V1 的四个索引、`registrationmapper-schema.sql` 的 `waitlist_entry` 用 `DATETIME` 而 V1 为 `DATETIME(6)` [lecture-waitlist-backend/src/test/resources/registrationmapper-schema.sql:32] — deferred: 与既有「测试 DDL 与 V1 漂移」同源，测试基础设施统一（Flyway-on-H2 或 Testcontainers）时处理
+- [x] [Review][Defer] `audit_log.created_at` / `notification.created_at` 为秒精度，与 `registration.registered_at` 的微秒精度不一致，2-5 按时间对账可能有亚秒偏差 [lecture-waitlist-backend/src/main/resources/db/migration/V1__schema.sql:61] — deferred: V1 既有表结构，修复需新增迁移，超出本故事「不新增迁移」边界
+- [x] [Review][Defer] `register()` 在 `lockLectureById` 之前取 `now`，与 `cancelRegistration()`/`joinWaitlist()` 的「锁后取 now」不一致 [lecture-waitlist-backend/src/main/java/com/lecturewaitlist/service/LectureService.java:134] — deferred: 1-3 既有代码（本故事未改该行），`registered_at` 轻微偏早无用户可见影响
+- [x] [Review][Patch] `promoteOne()` 的 `boolean` 返回值无任何用例断言（唯一调用方丢弃返回值；`return true/false` 改错仍全绿，「3-1 据此判断是否补到人」契约未验证）[lecture-waitlist-backend/src/main/java/com/lecturewaitlist/service/LectureService.java:242]
+- [x] [Review][Patch] 补位通知 `is_read=false` 与通知/审计 `created_at` 无字段级断言（写错为已读不会被发现，F-3 未读列表将失效）[lecture-waitlist-backend/src/test/java/com/lecturewaitlist/CancelPromotionServiceTest.java:82]
+- [x] [Review][Patch] `twoCancelsWithSingleWaitlistPromotesOnlyOnce` 注释「registration 从 2 → 0 → 补 1」与实际锁串行轨迹（2→1→2→1）不符 [lecture-waitlist-backend/src/test/java/com/lecturewaitlist/CancelPromotionConcurrencyTest.java:96]
+- [x] [Review][Patch] 并发测试以 `Instant` 直绑 `JdbcTemplate`，与同批测试「UTC 文本写入」的约定不一致（当前无时间断言，语义差异不会暴露）[lecture-waitlist-backend/src/test/java/com/lecturewaitlist/CancelPromotionConcurrencyTest.java:151]
+- [x] [Review][Patch] 「满员 + 已候补」必须返回 `DUPLICATE_WAITLIST`（而非 `LECTURE_FULL`）的优先级无用例固定（现有用例容量 5、报名 0，绕开了该组合）[lecture-waitlist-backend/src/test/java/com/lecturewaitlist/LectureRegisterControllerTest.java:159]
+- [x] [Review][Patch] deferred-work.md 中 2-2 的三条遗留项追加在「Deferred from: code review of spec-2-1」小节标题之下，来源归属错误 [\_bmad-output/implementation-artifacts/deferred-work.md:75]
+
+#### Rejected
+
+- low — deferred-work.md 2-1 段旧条目（「`promoteOne()` 保证互斥并清理」等）已过时：新 2-2 条目已记录真实处理方式；改历史台账属记账，不改代码。
+- low — spec Implementation Notes 的 119/124 tests 数字不一致：修复即改 spec 本体。
+- low — spec 分诊日志 BH5/BH6 已过时（所述遗漏在文档中已存在）：修复即改 spec 本体。
+- low — spec 冻结矩阵 typo「wailist」与「未报名取消：删 0 行」的判定顺序描述：修复即改 spec 本体。
+- false — `promoteOne()` 无容量校验：规则 5 参考实现同样无校验；调用方删除 1 行报名即保证 1 个空位；3-1 未实现，无实际可达路径。
+- false — `promoteOne()` 无事务运行时断言：spec 明确要求 public 且不加 `@Transactional`，当前唯一调用方在事务内且已持锁。
+- false — `PromotionAtomicConsumeTest` 覆盖「不可达」分支：测试显式以 mock 模拟并验证规则 18 规定的行为，真实并发由 `CancelPromotionConcurrencyTest` 覆盖。
+- low — `cancelNotRegisteredReturns404NotFound` 的 delete stub 失效：404 由前置快照读触发，delete-0 为锁内防御分支，stub 无行为影响。
+- low — 四个测试类重复夹具：抽取公共 fixture 属新增抽象，非直接修正。
+- false — 新增查询用 `SELECT *`：`LectureMapper.xml:52` 既有同款写法；审计 JSON 由显式字段构建，新增列不会扩散。
+- low — 审计断言仅用 `String.contains`：已覆盖关键字段；改为 JSON 反序列化属重写断言。
+- false — cancel 审计无关联 promote 的字段：spec Boundaries 已固定字段集；同事务自增 id 顺序即可配对。
+- false — 仅候补者取消返回 404「未报名该讲座」：其确实未报名，退出候补属 2-4 范围。
+- low — sprint-status 为 `review` 而 spec frontmatter 为 `done`：修复需改 spec/跟踪文件，状态同步属构建流程职责。
+- false — 「不改前端」与新增 409 `DUPLICATE_WAITLIST` 文案矛盾：前端仅透传后端 message，无源码改动，无 UI 契约变化。
+- false — `promoteOne()` 无事务运行时保护：同「无事务运行时断言」，无实际可达故障路径。
+- low — 并发测试缺 try/finally 与 worker 超时：`ready.await`/`future.get` 已有超时；补 try/finally 属新增防御代码。
+- false — 取消 `now < reg_open_at` 分支未在 2-2 服务测试覆盖：`LectureCancelControllerTest#cancelBeforeWindowReturns409RegWindowClosed` 已用真实 `LectureService` 覆盖。
+- low — sprint-status 与 spec status 冲突：同跟踪状态同步项，修复即改 spec。
+
 ## Implementation Notes
 
 - 实现完成，7 项任务全绿。后端 `mvn clean package`：119 tests，0 failures，0 errors，BUILD SUCCESS（新增 `CancelPromotionServiceTest` 8、`CancelPromotionConcurrencyTest` 2）；前端 `npm run build` 成功（无源码改动，回归）。
