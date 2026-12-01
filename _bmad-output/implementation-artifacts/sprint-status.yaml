@@ -69,7 +69,7 @@ development_status:
   1-4-cancel-registration: done
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-join-waitlist: done
   2-2-cancel-promotion: done
   2-3-promotion-idempotency: done
