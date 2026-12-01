@@ -73,7 +73,7 @@ development_status:
   2-1-join-waitlist: done
   2-2-cancel-promotion: done
   2-3-promotion-idempotency: done
-  2-4-leave-waitlist-deadline-clearing: review
+  2-4-leave-waitlist-deadline-clearing: done
   2-5-waitlist-order-audit: review
   epic-2-retrospective: optional
 
