@@ -91,6 +91,18 @@ class WaitlistMapperTest {
         assertNull(waitlistMapper.findSeqNumber(1L, 999L));
     }
 
+    @Test
+    void findSeqNumberBreaksSortTsTiesById() {
+        // 并发加入可能落在同一时间值：sort_ts 相同时按 id（插入序）兜底，front 仍优先。
+        insertWaitlistEntry(1L, 101L, "normal", "2026-12-01T08:00:00Z");
+        insertWaitlistEntry(1L, 102L, "normal", "2026-12-01T08:00:00Z");
+        insertWaitlistEntry(1L, 103L, "front", "2026-12-01T08:00:00Z");
+
+        assertEquals(1, waitlistMapper.findSeqNumber(1L, 103L));
+        assertEquals(2, waitlistMapper.findSeqNumber(1L, 101L));
+        assertEquals(3, waitlistMapper.findSeqNumber(1L, 102L));
+    }
+
     private void insertWaitlistEntry(Long lectureId, Long studentId, String cohort, String sortTs) {
         waitlistMapper.insert(entry(lectureId, studentId, cohort, Instant.parse(sortTs), Instant.parse(sortTs)));
     }

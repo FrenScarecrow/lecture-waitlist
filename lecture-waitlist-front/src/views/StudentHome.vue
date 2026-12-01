@@ -177,15 +177,16 @@ async function joinWaitlist(row: LectureItem) {
     ElMessage.success(`已加入候补 · 第 ${body.data} 位`)
   } catch (e) {
     ElMessage.error(e instanceof ApiError ? e.message : '加入候补失败，请稍后重试')
-  } finally {
-    joiningId.value = null
   }
 
-  // 加入后刷新列表以更新「已候补」标记（失败提示优先于刷新错误区）。
+  // 加入后刷新列表以更新「已候补」标记（失败提示优先于刷新错误区）；
+  // 刷新完成前保持按钮 loading，避免 waitlisted 尚未回填时重复点击再次 POST。
   try {
     await loadLectures()
   } catch {
     // loadLectures 已内部捕获并置 error，这里只做兜底
+  } finally {
+    joiningId.value = null
   }
 }
 

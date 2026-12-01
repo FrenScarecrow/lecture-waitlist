@@ -186,13 +186,14 @@ public class LectureService {
      */
     @Transactional
     public Integer joinWaitlist(Long lectureId, Long studentId) {
-        Instant now = clock.instant();
-
         // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行，之后才允许 COUNT / 查重 / 写候补。
         Lecture lecture = lectureMapper.lockLectureById(lectureId);
         if (lecture == null) {
             throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
         }
+
+        // 锁后取 now：锁等待期间时间可能前进，提前捕获会让 sort_ts 早于实际入队（锁）顺序。
+        Instant now = clock.instant();
 
         // 加入候补窗口与报名一致：reg_open_at ≤ now < reg_deadline；reg_open_at 为空表示发布即开放（无下限）。
         if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
