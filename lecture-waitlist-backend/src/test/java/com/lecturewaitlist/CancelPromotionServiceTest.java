@@ -10,6 +10,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -21,6 +23,7 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,6 +62,9 @@ class CancelPromotionServiceTest {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @Test
     void cancelWithWaitlistPromotesHeadAndWritesNotificationAndAudit() {
         Long lectureId = createLecture(1);
@@ -78,10 +84,17 @@ class CancelPromotionServiceTest {
         assertEquals(1, count("SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = ?", lectureId));
         assertEquals(101L, queryLong("SELECT student_id FROM waitlist_entry WHERE lecture_id = ?", lectureId));
 
-        // 通知 1 条、文案固定。
+        // 通知 1 条、文案固定、未读。
         assertEquals(1, count("SELECT COUNT(*) FROM notification"));
         assertEquals(102L, queryLong("SELECT user_id FROM notification"));
         assertEquals("您已补位成功：《满员讲座》", queryString("SELECT text FROM notification"));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT is_read FROM notification", Integer.class));
+
+        // 通知/审计 created_at 落库且与同一 now 一致（created_at 为秒精度，三者应相等）。
+        Instant notificationCreatedAt = ts("SELECT created_at FROM notification");
+        assertNotNull(notificationCreatedAt);
+        assertEquals(notificationCreatedAt, ts("SELECT created_at FROM audit_log WHERE action = 'cancel'"));
+        assertEquals(notificationCreatedAt, ts("SELECT created_at FROM audit_log WHERE action = 'promote'"));
 
         // 审计：cancel 1 条（user）+ promote 1 条（system）。
         assertEquals(1, auditCount(lectureId, "cancel"));
@@ -206,6 +219,48 @@ class CancelPromotionServiceTest {
         assertEquals("DUPLICATE_WAITLIST", ex.getCode());
         assertEquals(0, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ?", lectureId));
         assertEquals(1, count("SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = ?", lectureId));
+    }
+
+    @Test
+    void registerWhenFullAndAlreadyWaitlistedReturnsDuplicateWaitlistNotFull() {
+        // 满员 + 已候补：互斥优先于满员校验，返回 DUPLICATE_WAITLIST 而非 LECTURE_FULL。
+        Long lectureId = createLecture(1);
+        insertRegistration(lectureId, 1L, T1);
+        insertWaitlist(lectureId, 200L, "normal", T1);
+
+        BizException ex = assertThrows(BizException.class,
+                () -> lectureService.register(lectureId, 200L));
+
+        assertEquals("DUPLICATE_WAITLIST", ex.getCode());
+        assertEquals(1, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ?", lectureId));
+    }
+
+    @Test
+    void promoteOneReturnsTrueWhenHeadPromoted() {
+        Long lectureId = createLecture(1);
+        insertWaitlist(lectureId, 301L, "normal", T1);
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+
+        Boolean promoted = new TransactionTemplate(transactionManager)
+                .execute(status -> lectureService.promoteOne(lecture, clock.instant()));
+
+        assertEquals(Boolean.TRUE, promoted);
+        assertEquals(301L, queryLong("SELECT student_id FROM registration WHERE lecture_id = ?", lectureId));
+        assertEquals("promoted", queryString("SELECT source FROM registration WHERE lecture_id = ?", lectureId));
+        assertEquals(1, auditCount(lectureId, "promote"));
+    }
+
+    @Test
+    void promoteOneReturnsFalseWhenNoWaitlist() {
+        Long lectureId = createLecture(1);
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+
+        Boolean promoted = new TransactionTemplate(transactionManager)
+                .execute(status -> lectureService.promoteOne(lecture, clock.instant()));
+
+        assertEquals(Boolean.FALSE, promoted);
+        assertEquals(0, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ?", lectureId));
+        assertEquals(0, count("SELECT COUNT(*) FROM notification"));
     }
 
     private Long createLecture(int capacity) {

@@ -14,6 +14,8 @@ import org.springframework.test.context.jdbc.Sql;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -43,6 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CancelPromotionConcurrencyTest {
 
     private static final Instant FIRST_ENTERED = Instant.parse("2026-12-01T07:00:00Z");
+    private static final DateTimeFormatter UTC_TEXT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
     @Autowired
     private LectureService lectureService;
@@ -93,7 +97,7 @@ class CancelPromotionConcurrencyTest {
 
         assertEquals(List.of("OK", "OK"), results, "两个不同报名并发取消都应成功");
 
-        // 两个空位只补 1 人：registration 从 2 → 0 → 补 1，多余空位保留。
+        // 两个空位只补 1 人：锁串行下 registration 依次为 2 → 1 → 2 → 1，多余空位保留。
         assertEquals(1, count("SELECT COUNT(*) FROM registration WHERE lecture_id = ?", lectureId));
         assertEquals(101L, jdbcTemplate.queryForObject(
                 "SELECT student_id FROM registration WHERE lecture_id = ?", Long.class, lectureId));
@@ -149,17 +153,20 @@ class CancelPromotionConcurrencyTest {
     }
 
     private void insertRegistration(Long lectureId, Long studentId) {
+        // JdbcTemplate 绑定 Instant 会按 JVM 默认时区写墙钟，故以 UTC 文本写入，与 UtcInstantTypeHandler 一致。
+        String utc = UTC_TEXT.format(FIRST_ENTERED);
         jdbcTemplate.update("INSERT INTO `registration` " +
                         "(`lecture_id`, `student_id`, `source`, `registered_at`, `first_entered_at`) " +
                         "VALUES (?, ?, 'direct', ?, ?)",
-                lectureId, studentId, FIRST_ENTERED, FIRST_ENTERED);
+                lectureId, studentId, utc, utc);
     }
 
     private void insertWaitlist(Long lectureId, Long studentId) {
+        String utc = UTC_TEXT.format(FIRST_ENTERED);
         jdbcTemplate.update("INSERT INTO `waitlist_entry` " +
                         "(`lecture_id`, `student_id`, `cohort`, `sort_ts`, `joined_at`) " +
                         "VALUES (?, ?, 'normal', ?, ?)",
-                lectureId, studentId, FIRST_ENTERED, FIRST_ENTERED);
+                lectureId, studentId, utc, utc);
     }
 
     private int count(String sql, Object... args) {

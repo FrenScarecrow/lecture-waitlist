@@ -12,6 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -55,6 +57,9 @@ class PromotionAtomicConsumeTest {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @MockitoBean
     private WaitlistMapper waitlistMapper;
 
@@ -85,6 +90,32 @@ class PromotionAtomicConsumeTest {
         assertEquals(1, auditCount(lectureId, "cancel"));
         // 真实候补行仍在（mock 的 delete 未落库）。
         assertEquals(1, count("SELECT COUNT(*) FROM waitlist_entry WHERE lecture_id = ?", lectureId));
+    }
+
+    @Test
+    void promoteOneReturnsFalseWhenAtomicConsumeAffectsZeroRows() {
+        Long lectureId = createLecture(1);
+        insertWaitlist(lectureId, 101L, T2);
+
+        WaitlistEntry head = new WaitlistEntry();
+        head.setId(500L);
+        head.setLectureId(lectureId);
+        head.setStudentId(101L);
+        head.setCohort("normal");
+        head.setSortTs(T2);
+        head.setJoinedAt(T2);
+        when(waitlistMapper.selectHeadForUpdate(lectureId)).thenReturn(head);
+        when(waitlistMapper.deleteByIdAndLecture(500L, lectureId)).thenReturn(0);
+
+        Boolean promoted = new TransactionTemplate(transactionManager).execute(status -> {
+            Lecture lecture = lectureMapper.lockLectureById(lectureId);
+            return lectureService.promoteOne(lecture, T2);
+        });
+
+        assertEquals(Boolean.FALSE, promoted);
+        assertEquals(0, count("SELECT COUNT(*) FROM registration"));
+        assertEquals(0, count("SELECT COUNT(*) FROM notification"));
+        assertEquals(0, auditCount(lectureId, "promote"));
     }
 
     private Long createLecture(int capacity) {
