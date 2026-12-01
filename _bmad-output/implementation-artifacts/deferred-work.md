@@ -59,3 +59,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-join-waitlist.md`
   summary: 列表持久展示候补顺序号（`waitlistSeq`），而非仅 join 成功的 toast。
   evidence: join 响应已返回顺序号、toast 满足「可见」；刷新后列表仅显示「已候补」无位置，持久展示需列表查询增加 per-student 顺序号。
+
+## Deferred from: code review of spec-2-1-join-waitlist (2026-12-01)
+
+- 缺 `joinWaitlist` 真实 DB 并发/重复加入测试（`DuplicateKeyException` 唯一约束最后防线仅由 mock 覆盖）；与 1-3 并发测试同源，2-2/2-3 补位并发时一并覆盖。
+- `epic-2-context.md` 错误码清单与 UX 描述同实现不一致（缺 `LECTURE_NOT_FULL`/`ALREADY_REGISTERED`，列了 2-1 不返回的 `LECTURE_FULL`；「顺序号在列表可见」与既有 BH7 defer 矛盾）；修复需编辑 agent 上下文文档。
+- 测试 DDL 与 V1 漂移：`lecturemapper-schema.sql` 的 `waitlist_entry` 缺 `UNIQUE(lecture_id, student_id)`、时间列为 `DATETIME` 而非 `DATETIME(6)`，三份测试 schema 互不一致；与既有「测试 DDL 漂移」同源。
+- `joinwaitlist-schema.sql` 只建 3 张表却跑 `@SpringBootTest` 全量上下文，2-2/2-4 引入通知/审计/定时任务后会缺表；测试基础设施统一时处理。
+- `register()` 未校验「已候补」，候补学生可直报留下孤儿候补行；2-2 `promoteOne()` 接入时存在唯一键冲突卡队首的连锁风险，属 2-2 互斥语义。
+- `epic-2-context.md` 未定义 `front` 移入场景下 `joined_at` 语义（移入时间 vs 首次进入时间）；属 3-1 语义，需编辑上下文文档。
+- 列表 `remaining` 的 `GREATEST(0, …)` 超容量裁剪无用例覆盖；当前无路径可超容量，3-1 容量调整时补。
+- 顺序号/标量子查询仅 H2 MySQL 模式验证，无 Testcontainers/真实 MySQL 端到端（规则 19）；本机无 Docker，与 1-1/1-3 同源。
+- 前端 `canJoinWaitlist` 依赖 `Date.now()` 做业务窗口判断（规则 15）；与 1-2/1-4 已 defer 的「客户端时钟」同源。

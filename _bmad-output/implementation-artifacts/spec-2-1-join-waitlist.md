@@ -44,7 +44,8 @@ baseline_commit: 7c7977670f93e93e23f5277709205a9a1e57b515
 |----------|--------------|---------------------------|----------------|
 | 加入成功 | 满员 + 窗口内 + 未候补 | 200，写 `waitlist_entry`（cohort=normal、sort_ts=joined_at=now），返回顺序号 | N/A |
 | 重复候补 | 该学生已候补同一场 | 409 `DUPLICATE_WAITLIST` | 查重 / 唯一约束 |
-| 非满员 | 窗口内 + 报名数 < 容量 | 409 `LECTURE_NOT_FULL` | 锁后 COUNT 判断 |
+| 已报名 | 窗口内 + 该学生已报名 | 409 `ALREADY_REGISTERED` | 锁后查报名行，优先于满员判定 |
+| 非满员 | 窗口内 + 该学生未报名 + 报名数 < 容量 | 409 `LECTURE_NOT_FULL` | 锁后 COUNT 判断 |
 | 窗口外 | `now < reg_open_at` 或 `now ≥ reg_deadline` | 409 `REG_WINDOW_CLOSED` | 窗口校验 |
 | 讲座不存在 | lecture id 无对应行 | 404 `NOT_FOUND` | 锁行返回空 |
 | 未认证 | 无会话 | 401 `UNAUTHORIZED` envelope | SecurityConfig |
@@ -58,7 +59,7 @@ baseline_commit: 7c7977670f93e93e23f5277709205a9a1e57b515
 - `.../mapper/LectureMapper.java` + `LectureMapper.xml` -- `lockLectureById` 复用；`findNotEndedWithRemaining` 需重构为标量子查询（避免加第二个 `LEFT JOIN waitlist_entry` 造成笛卡尔积）并增 `waitlisted`。
 - `.../domain/LectureListItem.java` -- 增 `waitlisted` 字段。
 - `.../domain/WaitlistEntry.java`（新）+ `.../mapper/WaitlistMapper.java` + `.../resources/mapper/WaitlistMapper.xml`（新）-- `insert`、`countByLectureAndStudent`、`findSeqNumber`（ROW_NUMBER）。
-- `.../service/LectureService.java` -- 增 `joinWaitlist(lectureId, studentId)`：锁行 → 404 → 窗口校验 → 满员校验 → 查重 → insert → 返回顺序号。
+- `.../service/LectureService.java` -- 增 `joinWaitlist(lectureId, studentId)`：锁行 → 404 → 窗口校验 → 已报名校验 → 满员校验 → 查重 → insert → 返回顺序号。
 - `.../controller/LectureController.java` -- 增 `POST /api/lectures/{id}/join-waitlist`，返回顺序号。
 - `.../config/SecurityConfig.java` -- 增 `/api/lectures/*/join-waitlist` → `hasRole("student")`。
 - 前端 `src/views/StudentHome.vue` -- 满员且未报名/未候补时显示「加入候补」；已候补显示「已候补」；加入成功提示「第 N 位」并刷新。
@@ -84,7 +85,8 @@ baseline_commit: 7c7977670f93e93e23f5277709205a9a1e57b515
 - Given 满员 + 窗口内 + 未候补，when `POST /api/lectures/{id}/join-waitlist`，then 200 写 `waitlist_entry`（cohort=normal、sort_ts=joined_at=now）并返回顺序号。
 - Given 顺序号，when 核查，then 按 `(cohort, sort_ts)` 递增、读时 `ROW_NUMBER()` 计算、不落库。
 - Given 该学生已候补同一场，when 再加入，then 409 `DUPLICATE_WAITLIST`。
-- Given 窗口内但报名数 < 容量，when 加入候补，then 409 `LECTURE_NOT_FULL`。
+- Given 窗口内、该学生未报名且报名数 < 容量，when 加入候补，then 409 `LECTURE_NOT_FULL`。
+- Given 该学生已报名，when 加入候补，then 409 `ALREADY_REGISTERED`（优先于满员判定）。
 - Given `now < reg_open_at` 或 `now ≥ reg_deadline`，when 加入候补，then 409 `REG_WINDOW_CLOSED`。
 - Given 未认证，when 加入候补，then 401；Given admin，when 加入候补，then 403。
 - Given 列表查询，when 当前学生已候补某场，then 该场 `waitlisted = true`。
@@ -99,6 +101,8 @@ baseline_commit: 7c7977670f93e93e23f5277709205a9a1e57b515
 - 评审（step-04）patch 修复 4 项：`joinWaitlist` 补「已报名 → `ALREADY_REGISTERED`」；`findSeqNumber` 加 `id` tiebreaker（并发同 `sort_ts` 时确定顺序）；`LectureListControllerTest` 补 `waitlisted` JSON 断言；新增 `JoinWaitlistServiceTest`（@SpringBootTest+H2，断言持久化 cohort/sort_ts 与 FIFO）。全量 `mvn clean package` 现 106 测试通过，0 失败。
 
 ## Spec Change Log
+
+- 2026-12-01：代码评审 conflict 处置（human 批准）——保留实现行为，回写 AC4 / I-O 矩阵 / Code Map：`ALREADY_REGISTERED` 优先于满员判定；仅直接调用 API 可见，前端对已报名学生不显示按钮。
 
 ## Review Triage Log
 
@@ -131,3 +135,31 @@ baseline_commit: 7c7977670f93e93e23f5277709205a9a1e57b515
 **Manual checks (if no CLI):**
 
 - 学生登录，满员讲座显示「加入候补」，点加入 → 提示「第 N 位」；已候补场次显示「已候补」；窗口外加入 → 拒绝。
+
+### Review Findings
+
+- [x] [Review][Decision] `joinWaitlist` 将已报名校验置于满员校验之前，与冻结 AC4/Code Map 顺序冲突 — 已解决：human 决定保留实现行为，回写冻结 spec（AC4/I-O 矩阵/Code Map/Spec Change Log），`ALREADY_REGISTERED` 优先于满员判定。
+- [x] [Review][Patch] `now` 在 `FOR UPDATE` 锁行前捕获，锁等待下 `sort_ts` 可能早于实际入队序 — 已修复：`now` 移至锁行之后读取 [lecture-waitlist-backend/src/main/java/com/lecturewaitlist/service/LectureService.java:189-198]
+- [x] [Review][Patch] 加入成功后 `joiningId` 先清零再刷新列表，刷新完成前按钮仍可点击，重复点击会先见成功 toast 再收 409 — 已修复：`joiningId` 改为刷新完成后清零 [lecture-waitlist-front/src/views/StudentHome.vue:173-191]
+- [x] [Review][Patch] `WaitlistMapper` 注释/javadoc 与实现不一致：XML 注释写「按 (cohort, sort_ts)」但 SQL 含 `id` tiebreaker；javadoc 宣称「增删」但只有 `insert` — 已修复：注释/javadoc 对齐 `(cohort, sort_ts, id)` 与实际写路径
+- [x] [Review][Patch] `AuthSecurityTest` 中 `@MockitoBean WaitlistMapper` 冗余 — 验证为 false：删除后 `@MapperScan` 会实例化 `waitlistMapper`，切片无 `SqlSessionFactory` 导致 11 个用例 context 加载失败；该 mock 是切片必需，已回滚，不改。
+- [x] [Review][Patch] `findSeqNumber` 的 `id` tiebreaker 无确定性测试：现有用例 `sort_ts` 互不相同 — 已修复：新增 `findSeqNumberBreaksSortTsTiesById`（相同 `sort_ts` + front/normal 混合） [lecture-waitlist-backend/src/test/java/com/lecturewaitlist/WaitlistMapperTest.java:94-104]
+- [x] [Review][Defer] 缺 `joinWaitlist` 真实 DB 并发/重复加入测试（`DuplicateKeyException` 唯一约束最后防线仅由 mock 覆盖） [lecture-waitlist-backend/src/test/java/com/lecturewaitlist/JoinWaitlistServiceTest.java:47-85] — deferred: 与 1-3 并发测试同源，2-2/2-3 补位并发时一并覆盖
+- [x] [Review][Defer] `epic-2-context.md` 错误码清单与 UX 描述同实现不一致（缺 `LECTURE_NOT_FULL`/`ALREADY_REGISTERED`，列了 2-1 不返回的 `LECTURE_FULL`；「顺序号在列表可见」与 BH7 defer 矛盾） [_bmad-output/implementation-artifacts/epic-2-context.md:27,44] — deferred: 修复需编辑 agent 上下文文档
+- [x] [Review][Defer] 测试 DDL 与 V1 漂移：`lecturemapper-schema.sql` 的 `waitlist_entry` 缺 `UNIQUE(lecture_id, student_id)`、时间列为 `DATETIME` 而非 `DATETIME(6)`，三份测试 schema 互不一致 [lecture-waitlist-backend/src/test/resources/lecturemapper-schema.sql:30-38] — deferred: 与既有「测试 DDL 漂移」同源
+- [x] [Review][Defer] `joinwaitlist-schema.sql` 只建 3 张表却跑 `@SpringBootTest` 全量上下文，2-2/2-4 引入通知/审计/定时任务后会缺表启动失败 [lecture-waitlist-backend/src/test/resources/joinwaitlist-schema.sql:1-40] — deferred: 测试基础设施统一时处理
+- [x] [Review][Defer] `register()` 未校验「已候补」，候补学生可直报留下孤儿候补行；2-2 `promoteOne()` 接入时存在唯一键冲突卡队首的连锁风险 [lecture-waitlist-backend/src/main/java/com/lecturewaitlist/service/LectureService.java:111-150] — deferred: 已登记 deferred-work，属 2-2 互斥语义
+- [x] [Review][Defer] `epic-2-context.md` 未定义 `front` 移入场景下 `joined_at` 语义（移入时间 vs 首次进入时间） [_bmad-output/implementation-artifacts/epic-2-context.md:37] — deferred: 属 3-1 语义，需编辑上下文文档
+- [x] [Review][Defer] 列表 `remaining` 的 `GREATEST(0, …)` 超容量裁剪无用例覆盖（报名数 > capacity 时仍应为 0） [lecture-waitlist-backend/src/main/resources/mapper/LectureMapper.xml:29-33] — deferred: 当前无路径可超容量，3-1 容量调整时补
+- [x] [Review][Defer] 顺序号/标量子查询仅 H2 MySQL 模式验证，无 Testcontainers/真实 MySQL 端到端（规则 19） — deferred: 本机无 Docker，与 1-1/1-3 同源
+- [x] [Review][Defer] 前端 `canJoinWaitlist` 依赖 `Date.now()` 做业务窗口判断（规则 15） [lecture-waitlist-front/src/views/StudentHome.vue:203-205] — deferred: 与 1-2/1-4 已 defer 的「客户端时钟」同源
+
+**Rejected**
+
+- [false] 「joinWaitlist 未校验讲座未开始/未结束」— 报名窗口 `now < reg_deadline` 已包含该语义：`create()` 派生 `reg_deadline = start_at − 30min` 且强制 `end_at > start_at`，锁内窗口通过即讲座未开始、未结束；无 API 可产生违反该不变式的数据。
+- [false] 「`findSeqNumber` 返回 null 导致 200 + data:null」— insert 在同一事务内先执行且失败即抛异常；成功后该行必然存在，子查询按 `student_id` 过滤必得一行，null 不可达。
+- [false] 「`ROW_NUMBER()` 要求 MySQL 8.0+ 但未标注」— architecture.md:6 明确 MySQL 8.0+（开发 8.0.19 / 部署 8.4 LTS），窗口函数可用。
+- [false] 「`canJoinWaitlist` 用 `<= 0` 与 BH9 结论不一致」— `remaining` 经 `GREATEST(0, …)` 恒 ≥ 0，`<= 0` 与 `=== 0` 行为完全等价。
+- [low] 「spec I/O 矩阵与 AC 缺 `ALREADY_REGISTERED`」— 事实成立，但修复方式是编辑本 spec，评审不改冻结文本。
+- [low] 「spec 状态 done 与 sprint-status review 不一致、测试数 13 vs 14、Spec Change Log 为空」— 事实成立，修复方式是编辑本 spec。
+- [low] 「`epic-2-context.md` 未被 spec context 引用（孤儿文档）」— 修复方式是编辑本 spec frontmatter。
