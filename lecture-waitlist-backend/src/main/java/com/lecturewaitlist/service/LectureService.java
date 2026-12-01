@@ -53,6 +53,7 @@ public class LectureService {
     private static final String ACTION_PROMOTE = "promote";
     private static final String ACTION_LEAVE = "leave";
     private static final String ACTION_CLEAR = "clear";
+    private static final String ACTION_JOIN = "join";
     private static final String ACTOR_TYPE_USER = "user";
     private static final String ACTOR_TYPE_SYSTEM = "system";
 
@@ -330,6 +331,9 @@ public class LectureService {
      * 加入候补（2-1）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才校验窗口、已报名、满员、查重、写行。
      * 满员是候补前提：{@code COUNT(registration) ≥ capacity}，非满员返回 409 {@code LECTURE_NOT_FULL}（提示直接报名）。
      * 正常加入 {@code cohort='normal'}、{@code sort_ts = joined_at = now}（ADR-007）；顺序号读时 {@code ROW_NUMBER()} 计算，不落库（规则 12）。
+     * <p>2-5 加入留痕：{@code audit_log} 写 {@code action='join'}、{@code actor_type='user'}、{@code actor_id=学生}、
+     * {@code seq=写入后顺序号}、{@code cohort}/{@code sort_ts}、{@code after}=候补行 JSON（含行 id），与写入同事务（规则 10）；
+     * 不写 {@code before}。候补顺序审计据此把队列还原到任意时点。
      * {@code DuplicateKeyException} 兜底映射为 {@code DUPLICATE_WAITLIST}（规则 8），唯一约束是并发最后防线（规则 9）。
      */
     @Transactional
@@ -379,7 +383,21 @@ public class LectureService {
             throw new BizException("DUPLICATE_WAITLIST", "已加入候补", HttpStatus.CONFLICT);
         }
 
-        return waitlistMapper.findSeqNumber(lectureId, studentId);
+        // 2-5 加入留痕与写入同事务：seq 取写入后读时顺序号，after=候补行整行快照（含行 id，供回放配对增删）。
+        Integer seq = waitlistMapper.findSeqNumber(lectureId, studentId);
+        AuditLog joinAudit = new AuditLog();
+        joinAudit.setActorId(studentId);
+        joinAudit.setActorType(ACTOR_TYPE_USER);
+        joinAudit.setLectureId(lectureId);
+        joinAudit.setAction(ACTION_JOIN);
+        joinAudit.setSeq(seq);
+        joinAudit.setCohort(entry.getCohort());
+        joinAudit.setSortTs(entry.getSortTs());
+        joinAudit.setAfter(toJson(waitlistSnapshot(entry)));
+        joinAudit.setCreatedAt(now);
+        auditLogMapper.insert(joinAudit);
+
+        return seq;
     }
 
     /**

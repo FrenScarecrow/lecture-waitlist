@@ -72,12 +72,85 @@
         </el-button>
       </el-form>
     </div>
+
+    <div class="audit-card">
+      <p class="welcome">AUDIT</p>
+      <h2 class="publish-title">候补顺序审计</h2>
+      <p class="publish-subtitle">输入讲座 id 与可选时点（Asia/Shanghai），还原该时点的候补顺序。</p>
+
+      <el-form label-position="top" class="publish-form">
+        <div class="form-row">
+          <el-form-item label="讲座 id" required class="form-col">
+            <el-input-number
+              v-model="auditLectureId"
+              :min="1"
+              :step="1"
+              :step-strictly="true"
+              class="audit-id-input"
+            />
+          </el-form-item>
+
+          <el-form-item label="时点（可选，留空即当前时刻，Asia/Shanghai）" class="form-col">
+            <el-date-picker
+              v-model="auditAt"
+              type="datetime"
+              placeholder="选择时点"
+              format="YYYY-MM-DD HH:mm"
+              clearable
+            />
+          </el-form-item>
+        </div>
+
+        <div class="publish-error" role="alert">{{ auditError }}</div>
+
+        <el-button
+          type="primary"
+          size="large"
+          :loading="auditLoading"
+          class="publish-submit"
+          @click="onAuditQuery"
+        >
+          {{ auditLoading ? '查询中…' : '查询候补顺序' }}
+        </el-button>
+      </el-form>
+
+      <el-table
+        v-if="auditResult"
+        :data="auditResult.entries"
+        class="audit-table"
+        empty-text="该时点候补队列为空"
+      >
+        <el-table-column prop="seq" label="顺序" width="80" />
+        <el-table-column label="学号" min-width="120">
+          <template #default="{ row }">{{ row.username || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="姓名" min-width="120">
+          <template #default="{ row }">{{ row.name || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="队列" width="100">
+          <template #default="{ row }">{{ row.cohort === 'front' ? '插队(front)' : '正常(normal)' }}</template>
+        </el-table-column>
+        <el-table-column label="加入时间" min-width="160">
+          <template #default="{ row }">{{ formatShanghai(row.joinedAt) }}</template>
+        </el-table-column>
+      </el-table>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { ElForm, ElFormItem, ElInput, ElInputNumber, ElDatePicker, ElButton, ElMessage } from 'element-plus'
+import { computed, ref, watch } from 'vue'
+import {
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElInputNumber,
+  ElDatePicker,
+  ElButton,
+  ElMessage,
+  ElTable,
+  ElTableColumn
+} from 'element-plus'
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
 import { request, ApiError } from '@/composables/useAuth'
@@ -93,6 +166,33 @@ const type = ref('')
 
 const error = ref('')
 const submitting = ref(false)
+
+interface WaitlistOrderEntry {
+  seq: number
+  studentId: number
+  username?: string | null
+  name?: string | null
+  cohort: string
+  sortTs: string
+  joinedAt: string
+}
+
+interface WaitlistOrderView {
+  lectureId: number
+  at: string
+  entries: WaitlistOrderEntry[]
+}
+
+const auditLectureId = ref<number>()
+const auditAt = ref<Date | null>(null)
+const auditResult = ref<WaitlistOrderView | null>(null)
+const auditError = ref('')
+const auditLoading = ref(false)
+
+// 讲座 id 或时点改动后清空旧结果，避免把上一次查询的数据误读为当前条件的结果。
+watch([auditLectureId, auditAt], () => {
+  auditResult.value = null
+})
 
 function pad(n: number): string {
   return String(n).padStart(2, '0')
@@ -145,16 +245,68 @@ function resetForm() {
   speaker.value = ''
   type.value = ''
 }
+
+// 规则 7/15：时点按 Asia/Shanghai 墙钟解释后转 UTC 发送（后端一律 UTC 比较与回放）。
+function shanghaiWallClockToUtcIso(d: Date): string {
+  return new Date(Date.UTC(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    d.getHours(),
+    d.getMinutes() - 8 * 60
+  )).toISOString()
+}
+
+// 规则 7/15：结果时间由 UTC 转 Asia/Shanghai 展示。
+const shanghaiDateTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+})
+
+function formatShanghai(iso: string): string {
+  return shanghaiDateTime.format(new Date(iso))
+}
+
+async function onAuditQuery() {
+  auditError.value = ''
+  const id = auditLectureId.value
+  if (id == null || !Number.isInteger(id) || id < 1) {
+    auditError.value = '请输入有效的讲座 id'
+    return
+  }
+
+  auditLoading.value = true
+  try {
+    const at = auditAt.value
+      ? `?at=${encodeURIComponent(shanghaiWallClockToUtcIso(auditAt.value))}`
+      : ''
+    const body = await request<WaitlistOrderView>(`/api/admin/lectures/${id}/waitlist-audit${at}`)
+    auditResult.value = body.data
+  } catch (e) {
+    auditResult.value = null
+    auditError.value = e instanceof ApiError ? e.message : '查询失败，请稍后重试'
+  } finally {
+    auditLoading.value = false
+  }
+}
 </script>
 
 <style scoped>
 .admin-home {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
   padding: 24px;
 }
 
-.publish-card {
+.publish-card,
+.audit-card {
   width: 100%;
   max-width: 720px;
   padding: 32px 40px;
@@ -201,6 +353,14 @@ function resetForm() {
 
 .capacity-input {
   width: 160px;
+}
+
+.audit-id-input {
+  width: 160px;
+}
+
+.audit-table {
+  margin-top: 20px;
 }
 
 .publish-form :deep(.el-date-editor) {

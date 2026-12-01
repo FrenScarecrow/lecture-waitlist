@@ -31,6 +31,12 @@ public interface LectureMapper {
     Lecture lockLectureById(Long id);
 
     /**
+     * 2-5 只读查讲座（不加锁、不开事务）：候补顺序审计回放前确认讲座存在。
+     * 返回 null 表示讲座不存在。
+     */
+    Lecture findById(Long id);
+
+    /**
      * 2-4 截止清空扫描（规则 16/ADR-011）：取 {@code reg_deadline < now} 且仍有候补行的讲座 id，
      * {@code ORDER BY reg_deadline, id LIMIT limit}（每轮最多 20 场，超出留待下一轮）。
      * 扫描是普通读、不加锁；每场清空的 {@code FOR UPDATE} 与独立事务在 Service 内完成。

@@ -2,6 +2,9 @@ package com.lecturewaitlist.mapper;
 
 import com.lecturewaitlist.domain.User;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 /**
  * 持久层（规则 1：SQL 只放这里）。按 username（学号/管理员账号）查用户。
@@ -10,4 +13,9 @@ import org.apache.ibatis.annotations.Mapper;
 public interface UserMapper {
 
     User findByUsername(String username);
+
+    /**
+     * 2-5 候补顺序审计：按 id 批量查用户，补学号/姓名；{@code ids} 为空时返回空列表。
+     */
+    List<User> findByIds(@Param("ids") List<Long> ids);
 }

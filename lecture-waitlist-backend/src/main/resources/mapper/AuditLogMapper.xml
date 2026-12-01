@@ -13,4 +13,13 @@
              #{cohort}, #{sortTs}, #{before}, #{after}, #{createdAt})
     </insert>
 
+    <!-- 2-5 回放：只认 created_at <= at 的事件，按 id 升序（同一秒内仍保序） -->
+    <select id="findByLectureUpTo" resultType="com.lecturewaitlist.domain.AuditLog">
+        SELECT *
+        FROM `audit_log`
+        WHERE `lecture_id` = #{lectureId}
+          AND `created_at` &lt;= #{at}
+        ORDER BY `id`
+    </select>
+
 </mapper>

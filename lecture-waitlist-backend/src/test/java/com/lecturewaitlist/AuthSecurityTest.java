@@ -15,6 +15,7 @@ import com.lecturewaitlist.service.AuthService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserDetailsServiceImpl;
 import com.lecturewaitlist.service.UserPrincipal;
+import com.lecturewaitlist.service.WaitlistAuditService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,9 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -86,6 +90,9 @@ class AuthSecurityTest {
     @MockitoBean
     private LectureService lectureService;
 
+    @MockitoBean
+    private WaitlistAuditService waitlistAuditService;
+
     @Test
     void passwordEncoderUsesBCrypt() {
         BCryptPasswordEncoder encoder = new SecurityConfig(new ObjectMapper()).passwordEncoder();
@@ -97,11 +104,11 @@ class AuthSecurityTest {
 
     @Test
     void roleIsMappedToRolePrefixedAuthority() {
-        UserMapper stubMapper = username -> switch (username) {
+        UserMapper stubMapper = userMapper(username -> switch (username) {
             case "admin" -> user(1L, "admin", "hash", "助教", "admin");
             case "20260001" -> user(2L, "20260001", "hash", "学生一", "student");
             default -> null;
-        };
+        });
         UserDetailsServiceImpl service = new UserDetailsServiceImpl(stubMapper);
 
         var admin = service.loadUserByUsername("admin");
@@ -116,7 +123,7 @@ class AuthSecurityTest {
 
     @Test
     void unknownUsernameThrows() {
-        UserMapper stubMapper = username -> null;
+        UserMapper stubMapper = userMapper(username -> null);
         UserDetailsServiceImpl service = new UserDetailsServiceImpl(stubMapper);
         assertThrows(UsernameNotFoundException.class, () -> service.loadUserByUsername("nobody"));
     }
@@ -246,6 +253,20 @@ class AuthSecurityTest {
         user.setName(name);
         user.setRole(role);
         return user;
+    }
+
+    private static UserMapper userMapper(Function<String, User> byUsername) {
+        return new UserMapper() {
+            @Override
+            public User findByUsername(String username) {
+                return byUsername.apply(username);
+            }
+
+            @Override
+            public List<User> findByIds(List<Long> ids) {
+                return List.of();
+            }
+        };
     }
 
     @TestConfiguration

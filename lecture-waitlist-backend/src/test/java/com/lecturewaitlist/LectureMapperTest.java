@@ -109,6 +109,20 @@ class LectureMapperTest {
     }
 
     @Test
+    void findByIdReturnsLectureOrNull() {
+        Lecture lecture = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        lectureMapper.insert(lecture);
+
+        Lecture found = lectureMapper.findById(lecture.getId());
+
+        assertNotNull(found);
+        assertEquals(lecture.getId(), found.getId());
+        assertEquals("数据库原理", found.getTitle());
+        assertEquals(10, found.getCapacity());
+        assertNull(lectureMapper.findById(999L));
+    }
+
+    @Test
     void findNotEndedWithRemainingDerivesRemainingFromCount() {
         Lecture lecture = lecture("数据库原理", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
         lectureMapper.insert(lecture);

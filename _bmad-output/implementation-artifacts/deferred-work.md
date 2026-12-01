@@ -97,3 +97,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-leave-waitlist-deadline-clearing.md`
   summary: FR-10「报名截止后 1 分钟内清空」与规则 16「每轮最多 20 场、fixedDelay 60s」在同时到期讲座超过 20 场时冲突，尾部场次要等到下一轮（超过 1 分钟）。
   evidence: 21 场到期用例即断言首轮清 20 场、次轮清第 21 场；单机课程规模下少见，但需求表述与规则上限口径不一致，需在产品/规则层决定（改为 best-effort 表述，或调整每轮上限/调度方式）。
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-5-waitlist-order-audit.md`
+  summary: 2-3 的两处「无审计删除」路径（取消时清理取消者脏候补行、补位时孤儿自愈删行）不会被候补顺序回放感知，重建结果会把这些历史脏行“复活”。
+  evidence: `cancelRegistration()` 与 `promoteOne()` 的清理只删行、不写审计（2-3 边界明确「孤儿清理不写通知/审计」）；2-5 回放只认 join/leave/clear/promote。只影响 2-2 之前的存量脏数据；补审计需改动 2-3 语义，属跨故事决定。
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-5-waitlist-order-audit.md`
+  summary: 架构文档/ADR 仍以 `seq/cohort/sort_ts` 描述候补顺序还原，2-5 实际实现为「候补行 id 生命周期回放」，文档需同步。
+  evidence: `architecture.md` 的 audit_log 说明未记录行 id 配对模型、对 `before`/`after` 单对象含 `id` 的依赖以及未知 action 忽略策略；修改规划文档超出本故事代码边界。

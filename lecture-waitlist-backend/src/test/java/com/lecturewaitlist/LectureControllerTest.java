@@ -11,6 +11,7 @@ import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.UserPrincipal;
+import com.lecturewaitlist.service.WaitlistAuditService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +73,9 @@ class LectureControllerTest {
 
     @MockitoBean
     private AuditLogMapper auditLogMapper;
+
+    @MockitoBean
+    private WaitlistAuditService waitlistAuditService;
 
     @Test
     void publishLectureReturns200AndDerivesRegDeadline() throws Exception {

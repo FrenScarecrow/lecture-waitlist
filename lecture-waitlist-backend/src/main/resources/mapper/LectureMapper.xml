@@ -55,6 +55,13 @@
         FOR UPDATE
     </select>
 
+    <!-- 2-5 候补顺序审计：只读查讲座（不加锁），确认存在后再回放 audit_log -->
+    <select id="findById" resultType="com.lecturewaitlist.domain.Lecture">
+        SELECT *
+        FROM `lecture`
+        WHERE `id` = #{id}
+    </select>
+
     <!-- 2-4 截止清空扫描：已过截止且仍有候补行；每轮最多 limit 场，ORDER BY reg_deadline, id 保证推进 -->
     <select id="findExpiredWaitlistIds" resultType="long">
         SELECT l.id
