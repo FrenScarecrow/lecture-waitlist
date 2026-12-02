@@ -1,105 +1,113 @@
 <template>
   <div class="student-home">
     <div class="list-card">
-      <div class="list-header">
-        <div>
-          <p class="welcome">STUDENT</p>
-          <h2 class="list-title">讲座列表</h2>
-          <p class="list-subtitle">查看可报名的讲座与实时剩余名额。</p>
-        </div>
-        <el-button :loading="loading" @click="loadLectures">刷新</el-button>
-      </div>
+      <el-tabs v-model="activeTab" class="student-tabs">
+        <el-tab-pane label="讲座列表" name="lectures">
+          <div class="list-header">
+            <div>
+              <p class="welcome">STUDENT</p>
+              <h2 class="list-title">讲座列表</h2>
+              <p class="list-subtitle">查看可报名的讲座与实时剩余名额。</p>
+            </div>
+            <el-button :loading="loading" @click="loadLectures">刷新</el-button>
+          </div>
 
-      <div v-if="error" class="list-error" role="alert">{{ error }}</div>
+          <div v-if="error" class="list-error" role="alert">{{ error }}</div>
 
-      <template v-else>
-        <el-table :data="lectures" class="lecture-table" empty-text="暂无讲座">
-          <el-table-column label="讲座" min-width="200">
-            <template #default="{ row }">
-              <div class="lecture-title">{{ row.title }}</div>
-              <div v-if="row.type" class="lecture-meta">{{ row.type }}</div>
-            </template>
-          </el-table-column>
+          <template v-else>
+            <el-table :data="lectures" class="lecture-table" empty-text="暂无讲座">
+              <el-table-column label="讲座" min-width="200">
+                <template #default="{ row }">
+                  <div class="lecture-title">{{ row.title }}</div>
+                  <div v-if="row.type" class="lecture-meta">{{ row.type }}</div>
+                </template>
+              </el-table-column>
 
-          <el-table-column label="开始时间" min-width="150">
-            <template #default="{ row }">{{ formatShanghai(row.startAt) }}</template>
-          </el-table-column>
+              <el-table-column label="开始时间" min-width="150">
+                <template #default="{ row }">{{ formatShanghai(row.startAt) }}</template>
+              </el-table-column>
 
-          <el-table-column label="结束时间" min-width="150">
-            <template #default="{ row }">{{ formatShanghai(row.endAt) }}</template>
-          </el-table-column>
+              <el-table-column label="结束时间" min-width="150">
+                <template #default="{ row }">{{ formatShanghai(row.endAt) }}</template>
+              </el-table-column>
 
-          <el-table-column label="地点" min-width="120">
-            <template #default="{ row }">{{ row.location || '—' }}</template>
-          </el-table-column>
+              <el-table-column label="地点" min-width="120">
+                <template #default="{ row }">{{ row.location || '—' }}</template>
+              </el-table-column>
 
-          <el-table-column label="主讲人" min-width="100">
-            <template #default="{ row }">{{ row.speaker || '—' }}</template>
-          </el-table-column>
+              <el-table-column label="主讲人" min-width="100">
+                <template #default="{ row }">{{ row.speaker || '—' }}</template>
+              </el-table-column>
 
-          <el-table-column label="状态" width="90">
-            <template #default="{ row }">
-              <el-tag :type="row.status === '已开始' ? 'success' : 'info'" disable-transitions>
-                {{ row.status }}
-              </el-tag>
-            </template>
-          </el-table-column>
+              <el-table-column label="状态" width="90">
+                <template #default="{ row }">
+                  <el-tag :type="row.status === '已开始' ? 'success' : 'info'" disable-transitions>
+                    {{ row.status }}
+                  </el-tag>
+                </template>
+              </el-table-column>
 
-          <el-table-column label="余量" width="110">
-            <template #default="{ row }">
-              <span :class="remainingClass(row)">{{ remainingLabel(row) }}</span>
-            </template>
-          </el-table-column>
+              <el-table-column label="余量" width="110">
+                <template #default="{ row }">
+                  <span :class="remainingClass(row)">{{ remainingLabel(row) }}</span>
+                </template>
+              </el-table-column>
 
-          <el-table-column label="报名状况" min-width="210">
-            <template #default="{ row }">
-              <span :class="regStatusClass(row)">{{ regStatusLabel(row) }}</span>
-            </template>
-          </el-table-column>
+              <el-table-column label="报名状况" min-width="210">
+                <template #default="{ row }">
+                  <span :class="regStatusClass(row)">{{ regStatusLabel(row) }}</span>
+                </template>
+              </el-table-column>
 
-          <el-table-column label="操作" width="120" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-if="canRegister(row)"
-                type="primary"
-                size="small"
-                :loading="registeringId === row.id"
-                @click="register(row)"
-              >报名</el-button>
-              <el-button
-                v-else-if="canCancel(row)"
-                type="warning"
-                size="small"
-                :loading="cancellingId === row.id"
-                @click="cancel(row)"
-              >取消报名</el-button>
-              <el-button
-                v-else-if="canJoinWaitlist(row)"
-                type="primary"
-                size="small"
-                :loading="joiningId === row.id"
-                @click="joinWaitlist(row)"
-              >加入候补</el-button>
-              <el-button
-                v-else-if="canLeaveWaitlist(row)"
-                type="warning"
-                size="small"
-                :loading="leavingId === row.id"
-                @click="leaveWaitlist(row)"
-              >退出候补</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </template>
+              <el-table-column label="操作" width="120" fixed="right">
+                <template #default="{ row }">
+                  <el-button
+                    v-if="canRegister(row)"
+                    type="primary"
+                    size="small"
+                    :loading="registeringId === row.id"
+                    @click="register(row)"
+                  >报名</el-button>
+                  <el-button
+                    v-else-if="canCancel(row)"
+                    type="warning"
+                    size="small"
+                    :loading="cancellingId === row.id"
+                    @click="cancel(row)"
+                  >取消报名</el-button>
+                  <el-button
+                    v-else-if="canJoinWaitlist(row)"
+                    type="primary"
+                    size="small"
+                    :loading="joiningId === row.id"
+                    @click="joinWaitlist(row)"
+                  >加入候补</el-button>
+                  <el-button
+                    v-else-if="canLeaveWaitlist(row)"
+                    type="warning"
+                    size="small"
+                    :loading="leavingId === row.id"
+                    @click="leaveWaitlist(row)"
+                  >退出候补</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+        </el-tab-pane>
+        <el-tab-pane label="我的中心" name="center" lazy>
+          <StudentCenter />
+        </el-tab-pane>
+      </el-tabs>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElButton, ElMessage, ElTable, ElTableColumn, ElTag } from 'element-plus'
+import { ElButton, ElMessage, ElTable, ElTableColumn, ElTabPane, ElTabs, ElTag } from 'element-plus'
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
+import StudentCenter from '@/components/StudentCenter.vue'
 import { request, ApiError } from '@/composables/useAuth'
 
 interface LectureItem {
@@ -120,6 +128,7 @@ interface LectureItem {
 }
 
 const lectures = ref<LectureItem[]>([])
+const activeTab = ref('lectures')
 const loading = ref(false)
 const error = ref('')
 const registeringId = ref<number | null>(null)

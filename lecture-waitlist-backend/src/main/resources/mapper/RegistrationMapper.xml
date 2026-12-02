@@ -38,4 +38,39 @@
           AND `student_id` = #{studentId}
     </delete>
 
+    <!-- 0-3 我的报名：join 讲座展示字段，列集合参考 LectureMapper.xml，按讲座开始时间升序 -->
+    <resultMap id="myRegistrationItemResult" type="com.lecturewaitlist.domain.MyRegistrationItem">
+        <constructor>
+            <arg column="lecture_id" javaType="java.lang.Long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="start_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+            <arg column="end_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+            <arg column="location" javaType="java.lang.String"/>
+            <arg column="speaker" javaType="java.lang.String"/>
+            <arg column="type" javaType="java.lang.String"/>
+            <arg column="source" javaType="java.lang.String"/>
+            <arg column="registered_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findByStudentId" resultMap="myRegistrationItemResult">
+        SELECT
+            r.lecture_id,
+            l.title,
+            l.start_at,
+            l.end_at,
+            l.location,
+            l.speaker,
+            l.type,
+            r.source,
+            r.registered_at
+        FROM `registration` r
+        JOIN `lecture` l ON l.id = r.lecture_id
+        WHERE r.student_id = #{studentId}
+        ORDER BY l.start_at, l.id
+    </select>
+
 </mapper>

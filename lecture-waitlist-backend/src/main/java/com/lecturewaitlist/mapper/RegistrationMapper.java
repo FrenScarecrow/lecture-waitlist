@@ -1,8 +1,11 @@
 package com.lecturewaitlist.mapper;
 
+import com.lecturewaitlist.domain.MyRegistrationItem;
 import com.lecturewaitlist.domain.Registration;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 /**
  * 持久层（规则 1：SQL 只放这里）。报名写行 + 计数。
@@ -27,4 +30,10 @@ public interface RegistrationMapper {
      * 硬删除该学生某场讲座的报名行（1-4 取消报名，ADR-004），返回影响行数（0 = 未报名）。
      */
     int deleteByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
+
+    /**
+     * 0-3 学生个人中心「我的报名」：按学生 id 查全部报名并 join 讲座信息，
+     * 按 {@code l.start_at, l.id} 升序；只返回展示字段（不含 studentId）。
+     */
+    List<MyRegistrationItem> findByStudentId(@Param("studentId") Long studentId);
 }

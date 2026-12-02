@@ -83,4 +83,52 @@
         WHERE `student_id` = #{studentId}
     </select>
 
+    <!-- 0-3 我的候补：seq 与 findSeqNumber 同口径读时计算，join 讲座后按讲座开始时间、顺序号排序 -->
+    <resultMap id="myWaitlistItemResult" type="com.lecturewaitlist.domain.MyWaitlistItem">
+        <constructor>
+            <arg column="lecture_id" javaType="java.lang.Long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="start_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+            <arg column="end_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+            <arg column="location" javaType="java.lang.String"/>
+            <arg column="speaker" javaType="java.lang.String"/>
+            <arg column="type" javaType="java.lang.String"/>
+            <arg column="seq" javaType="java.lang.Integer"/>
+            <arg column="cohort" javaType="java.lang.String"/>
+            <arg column="joined_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findByStudentId" resultMap="myWaitlistItemResult">
+        SELECT
+            ranked.lecture_id,
+            l.title,
+            l.start_at,
+            l.end_at,
+            l.location,
+            l.speaker,
+            l.type,
+            ranked.seq,
+            ranked.cohort,
+            ranked.joined_at
+        FROM (
+            SELECT
+                lecture_id,
+                student_id,
+                cohort,
+                joined_at,
+                ROW_NUMBER() OVER (
+                    PARTITION BY lecture_id
+                    ORDER BY CASE cohort WHEN 'front' THEN 0 ELSE 1 END, sort_ts, id
+                ) AS seq
+            FROM `waitlist_entry`
+        ) ranked
+        JOIN `lecture` l ON l.id = ranked.lecture_id
+        WHERE ranked.student_id = #{studentId}
+        ORDER BY l.start_at, l.id, ranked.seq
+    </select>
+
 </mapper>

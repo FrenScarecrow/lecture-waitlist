@@ -1,5 +1,6 @@
 package com.lecturewaitlist.mapper;
 
+import com.lecturewaitlist.domain.MyWaitlistItem;
 import com.lecturewaitlist.domain.WaitlistEntry;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -66,4 +67,12 @@ public interface WaitlistMapper {
      * 影响行数 0 表示无脏行，属正常；孤儿清理不写通知/审计。
      */
     int deleteByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
+
+    /**
+     * 0-3 学生个人中心「我的候补」：按学生 id 查全部候补行，join 讲座信息。
+     * {@code seq} 复用 {@link #findSeqNumber} 的 {@code ROW_NUMBER() OVER (PARTITION BY lecture_id
+     * ORDER BY CASE cohort WHEN 'front' THEN 0 ELSE 1 END, sort_ts, id)} 口径读时计算，不落库（规则 12）；
+     * 结果按 {@code l.start_at, seq} 排序，只返回展示字段（不含 studentId）。
+     */
+    List<MyWaitlistItem> findByStudentId(@Param("studentId") Long studentId);
 }

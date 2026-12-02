@@ -11,4 +11,50 @@
             (#{userId}, #{text}, #{isRead}, #{createdAt})
     </insert>
 
+    <!-- 0-3 通知列表：只读当前用户通知，按时间倒序、id 兜底 -->
+    <resultMap id="studentNotificationViewResult"
+               type="com.lecturewaitlist.domain.StudentNotificationView">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="text" javaType="java.lang.String"/>
+            <arg column="is_read" javaType="java.lang.Boolean"/>
+            <arg column="created_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findByUserId" resultMap="studentNotificationViewResult">
+        SELECT
+            n.id,
+            n.text,
+            n.is_read,
+            n.created_at
+        FROM `notification` n
+        WHERE n.user_id = #{userId}
+        ORDER BY n.created_at DESC, n.id DESC
+    </select>
+
+    <!-- 0-3 未读数：读时 COUNT 派生，不落冗余列 -->
+    <select id="countUnreadByUserId" resultType="int">
+        SELECT COUNT(*)
+        FROM `notification`
+        WHERE `user_id` = #{userId}
+          AND `is_read` = 0
+    </select>
+
+    <select id="findByIdAndUserId" resultType="com.lecturewaitlist.domain.Notification">
+        SELECT *
+        FROM `notification`
+        WHERE `id` = #{id}
+          AND `user_id` = #{userId}
+    </select>
+
+    <!-- 0-3 置已读：id 与 user_id 同时匹配，幂等 -->
+    <update id="markReadByIdAndUserId">
+        UPDATE `notification`
+        SET `is_read` = 1
+        WHERE `id` = #{id}
+          AND `user_id` = #{userId}
+    </update>
+
 </mapper>

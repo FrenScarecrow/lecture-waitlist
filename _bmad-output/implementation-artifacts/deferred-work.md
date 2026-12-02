@@ -103,3 +103,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-waitlist-order-audit.md`
   summary: 架构文档/ADR 仍以 `seq/cohort/sort_ts` 描述候补顺序还原，2-5 实际实现为「候补行 id 生命周期回放」，文档需同步。
   evidence: `architecture.md` 的 audit_log 说明未记录行 id 配对模型、对 `before`/`after` 单对象含 `id` 的依赖以及未知 action 忽略策略；修改规划文档超出本故事代码边界。
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-3-student-center.md`
+  summary: 为 `registration`/`waitlist_entry` 补 `student_id` 索引，消除个人中心按学生查询的全表扫描。
+  evidence: V1 仅建 `uq(lecture_id, student_id)` 与 `idx_*_lecture_id`，无法服务 `WHERE student_id = ?` 前缀；当前单机小数据量可接受，新增索引需 Flyway 迁移，与 0-3「不新增迁移」约束冲突，留待迁移治理统一处理。
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-3-student-center.md`
+  summary: 抽取 `UserPrincipal.id()` 会话取用户的公共工具，消除 `LectureController` 与 `StudentCenterController` 的 `principalId` 私有方法重复。
+  evidence: 两处实现逐字相同；抽取需改动既有 `LectureController`（本故事范围外），留待控制器层重构统一处理。
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-3-student-center.md`
+  summary: 为个人中心通知列表增加分页或保留上限/清理策略，避免通知随补位与清空无限增长。
+  evidence: `notification` 每场补位/清空写行且无清理机制，`findByUserId` 无 LIMIT；0-3 明确不做分页，属通知生命周期设计问题。
