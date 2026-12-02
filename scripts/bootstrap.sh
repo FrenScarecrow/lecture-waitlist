@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # 讲座报名与候补系统 — 启动引导（本地 MySQL 主路径）
-# 用法：仓库根目录执行 `./scripts/bootstrap.sh`，随后 `cd lecture-waitlist-backend && mvn spring-boot:run`
+# 用法：当前 shell 先加载 .env（set -a; source .env; set +a），再执行 `./scripts/bootstrap.sh`，
+#       随后 `cd lecture-waitlist-backend && mvn spring-boot:run`
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -13,6 +14,9 @@ if [ -f .env ]; then
   # shellcheck disable=SC1091
   source .env
   set +a
+  # 子进程内的 export 不会传递给父 shell，必须提示调用方自行加载
+  echo ">> 注意：.env 仅在本脚本进程内生效，不会修改当前 shell。"
+  echo "   启动后端前请先在当前 shell 执行：set -a; source .env; set +a"
 fi
 
 # 2. 校验环境变量
@@ -30,7 +34,8 @@ if command -v mysql >/dev/null 2>&1 && [ -n "$DB_NAME" ]; then
   MYSQL_PWD="$DB_PASSWORD" mysql -h"$DB_HOST" -u"$DB_USER" \
     -e "CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 else
-  echo ">> 未检测到 mysql CLI 或无法解析库名，跳过自动建库（若库已存在可忽略）。"
+  echo ">> 未检测到 mysql CLI 或无法解析库名，跳过自动建库。"
+  echo "   请用任意 MySQL 客户端先执行：CREATE DATABASE IF NOT EXISTS \`${DB_NAME:-lecture_waitlist}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 fi
 
 echo ">> 环境就绪。下一步（应用启动时 Flyway 自动迁移建表并 seed 账号）："

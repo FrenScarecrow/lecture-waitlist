@@ -11,7 +11,9 @@ const router = createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/student', name: 'student', component: StudentHome, meta: { requiresAuth: true } },
-    { path: '/admin', name: 'admin', component: AdminHome, meta: { requiresAuth: true, requiresAdmin: true } }
+    { path: '/admin', name: 'admin', component: AdminHome, meta: { requiresAuth: true, requiresAdmin: true } },
+    // 未知路由兜底：统一回登录页，已登录用户由守卫转向对应角色首页
+    { path: '/:pathMatch(.*)*', redirect: '/login' }
   ]
 })
 

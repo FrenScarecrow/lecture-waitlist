@@ -112,3 +112,47 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-0-3-student-center.md`
   summary: 为个人中心通知列表增加分页或保留上限/清理策略，避免通知随补位与清空无限增长。
   evidence: `notification` 每场补位/清空写行且无清理机制，`findByUserId` 无 LIMIT；0-3 明确不做分页，属通知生命周期设计问题。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `audit_log.created_at` / `notification.created_at` 为秒精度 `DATETIME`，2-5 按 `at` 时点回放存在亚秒边界歧义。
+  evidence: V1 中两列为 `DATETIME`，而 `registration.registered_at` / `waitlist_entry.sort_ts` 为 `DATETIME(6)`；修复需新增迁移，超出 0-1 基线迁移边界。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `promoteOne()` 写 promote 审计时 `seq` 固定为 1，与 join/leave/clear 的真实顺序号不一致。
+  evidence: `LectureService.java:319`；2-5 回放不信任 `seq`，但审计表留下错误位置信息，会误导人工排查与未来按 seq 聚合；属 2-2/2-3 故事代码。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: README 仍称「登录鉴权在 0-2 实现」，未反映 0-2 之后已交付的登录、报名、候补等功能。
+  evidence: `README.md:61` 的说明停留在 0-1 时点；由后续故事实现造成，非 0-1 变更缺陷。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `package-lock.json` 的 `resolved` 全部指向 `registry.npmmirror.com`，仓库无 `.npmrc` 说明镜像要求。
+  evidence: lockfile 第 24 行；当前环境可构建，但在无法访问该镜像的评审机/CI 上 `npm ci` 会失败；换源非直接修正。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `epic-2-context.md` 与实现不一致（错误码缺 `LECTURE_NOT_FULL`/`ALREADY_REGISTERED`，顺序号可见性描述与实现不同）。
+  evidence: 文档层冲突，修复编辑规划产物而非代码，需在下次上下文编译时统一。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `architecture.md` 的 `seq/cohort/sort_ts` 描述与 2-5「候补行 id 生命周期回放」实现不一致。
+  evidence: `audit_log` 说明未记录行 id 配对模型与未知 action 忽略策略；修改规划文档超出本故事代码边界。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `AdminHome.vue` 的 `shanghaiWallClockToUtcIso()` 用浏览器本地字段构造上海墙钟，非 UTC+8 浏览器会把审计时点偏移 8 小时。
+  evidence: `AdminHome.vue:250-258` 使用 `getFullYear()/getHours()` 等本地字段；属 2-5 功能，目标用户多为 UTC+8，非本故事缺陷。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `deferred-work.md` 台账格式不统一（部分为三字段，部分为裸 bullet）且无状态/负责人字段。
+  evidence: 文件后半部分退化为裸条目；修复编辑 workflow 产物，属流程治理问题。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `create()` 在 `regOpenAt` 留空且 `startAt` 距当前不足 30 分钟时产生倒置的报名窗口（`regOpenAt > regDeadline`）。
+  evidence: `LectureService.create:99-102` 将空 `regOpenAt` 置为 `now`，未校验 `startAt > now + 30min`；讲座发布后永远无法报名，属 1-1 故事。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: 登录成功后 `changeSessionId()` 的会话轮换没有测试断言，删除该行测试仍全绿。
+  evidence: 验证缺口评审已确认 `src/test` 无 `changeSessionId` 命中；现有登录测试用全新 request，只断言会话存在与 SecurityContext，属 0-2 故事。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
+  summary: `LoginRequest`/`CreateLectureRequest` 的 `@Size` 上界校验分支零用例，超长输入不会被测试拦截。
+  evidence: 验证缺口评审已确认 `src/test` 无 `repeat(`/超长输入用例；删除任一 `@Size` 不会有测试失败，属 1-1 故事。

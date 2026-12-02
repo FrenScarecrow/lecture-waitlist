@@ -21,8 +21,6 @@ spring:
     jdbc:
       # 规则 11 / ADR-008：会话存 MySQL；V1 已建标准 SPRING_SESSION 表，禁止重复建表
       initialize-schema: never
-  jackson:
-    default-property-inclusion: non_null
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml

@@ -1,22 +1,25 @@
 @echo off
 setlocal
 
-echo 讲座报名与候补系统 — 启动引导（本地 MySQL 主路径）
-echo 提示：请先按 .env.example 设置环境变量 DB_URL / DB_USER / DB_PASSWORD
+echo Lecture waitlist - bootstrap (local MySQL main path)
+echo Set DB_URL / DB_USER / DB_PASSWORD in this window before running.
 
-if "%DB_URL%"=="" (
-  echo [错误] 缺少环境变量 DB_URL，请按 .env.example 设置
+if not defined DB_URL (
+  echo [ERROR] Missing DB_URL; see .env.example
   exit /b 1
 )
-if "%DB_USER%"=="" (
-  echo [错误] 缺少环境变量 DB_USER，请按 .env.example 设置
+if not defined DB_USER (
+  echo [ERROR] Missing DB_USER; see .env.example
   exit /b 1
 )
-if "%DB_PASSWORD%"=="" (
-  echo [错误] 缺少环境变量 DB_PASSWORD，请按 .env.example 设置
+if not defined DB_PASSWORD (
+  echo [ERROR] Missing DB_PASSWORD; see .env.example
   exit /b 1
 )
 
-echo 环境就绪。下一步（应用启动时 Flyway 自动迁移建表并 seed 账号）：
+echo Environment variables OK. This script validates only; it does NOT create the database.
+echo If the database does not exist, run this first with a MySQL client (use the database name from DB_URL):
+echo   CREATE DATABASE IF NOT EXISTS `lecture_waitlist` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+echo Next (Flyway migrates and seeds accounts on application startup):
 echo   cd lecture-waitlist-backend
 echo   mvn spring-boot:run

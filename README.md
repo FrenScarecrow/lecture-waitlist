@@ -25,6 +25,8 @@
 
 可复制 `.env.example` 为 `.env` 并按需填写（`.env` 已被 gitignore，勿提交）。
 
+> **注意：** `.env` 不会被自动加载到当前 shell；`bootstrap` 脚本只在自身进程内读取它。执行 `mvn spring-boot:run` 前，必须在**当前 shell** 显式加载（见下方启动步骤）。
+
 ## 一条命令构建
 
 ```bash
@@ -41,11 +43,36 @@ build.cmd
 
 ## 启动（主路径：本地 MySQL + bootstrap + mvn spring-boot:run）
 
+### Linux / macOS / Git Bash
+
 ```bash
-./scripts/bootstrap.sh     # 准备数据库（校验环境变量 / 建库）
+set -a && source .env && set +a   # 在当前 shell 加载 DB_URL/DB_USER/DB_PASSWORD
+./scripts/bootstrap.sh            # 校验环境变量，并在有 mysql CLI 时自动建库
 cd lecture-waitlist-backend
-mvn spring-boot:run        # 启动，Flyway 自动迁移建表并 seed 账号
+mvn spring-boot:run               # 启动，Flyway 自动迁移建表并 seed 账号
 ```
+
+### Windows cmd
+
+`.env` 不会被 cmd 自动读取，请先在当前窗口设置环境变量（值按 `.env` 填写）：
+
+```cmd
+set "DB_URL=jdbc:mysql://localhost:3306/lecture_waitlist?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+set "DB_USER=root"
+set "DB_PASSWORD=your_password_here"
+scripts\bootstrap.cmd
+cd lecture-waitlist-backend
+mvn spring-boot:run
+```
+
+`bootstrap.cmd` 只校验上述变量、**不会建库**。请先用 MySQL 客户端手工执行（库名与 `DB_URL` 中的路径一致）：
+
+```sql
+CREATE DATABASE IF NOT EXISTS `lecture_waitlist`
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+> 若本机没有 `mysql` 命令行工具，`bootstrap.sh` 会跳过自动建库；同样请用任意 MySQL 客户端先执行上面的 `CREATE DATABASE` 语句。
 
 启动后访问 <http://localhost:8080/> 即可看到登录页。
 
