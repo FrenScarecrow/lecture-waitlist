@@ -1,4 +1,4 @@
-# STATUS DEFINITIONS:
+﻿# STATUS DEFINITIONS:
 # ==================
 # Epic Status:
 #   - backlog: Epic not yet started
@@ -56,7 +56,7 @@ tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 
 development_status:
-  epic-0: in-progress
+  epic-0: done
   0-1-project-scaffold: done
   0-2-account-and-roles: done
   0-3-student-center: done
