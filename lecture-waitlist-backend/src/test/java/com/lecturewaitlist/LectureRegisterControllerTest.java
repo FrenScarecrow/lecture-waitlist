@@ -2,6 +2,7 @@ package com.lecturewaitlist;
 
 import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.LectureController;
+import com.lecturewaitlist.domain.AuditLog;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.Registration;
 import com.lecturewaitlist.mapper.AuditLogMapper;
@@ -35,6 +36,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -97,6 +100,19 @@ class LectureRegisterControllerTest {
         assertEquals("direct", saved.getSource());
         assertEquals(NOW, saved.getRegisteredAt());
         assertEquals(NOW, saved.getFirstEnteredAt());
+
+        // 3-3 报名留痕：与 registration 同事务写入 register 审计（actor=学生，after=报名行快照）。
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogMapper).insert(auditCaptor.capture());
+        AuditLog registerAudit = auditCaptor.getValue();
+        assertEquals("register", registerAudit.getAction());
+        assertEquals("user", registerAudit.getActorType());
+        assertEquals(STUDENT_ID, registerAudit.getActorId());
+        assertEquals(7L, registerAudit.getLectureId());
+        assertEquals(NOW, registerAudit.getCreatedAt());
+        assertNull(registerAudit.getBefore());
+        assertTrue(registerAudit.getAfter().contains("\"studentId\":2"));
+        assertTrue(registerAudit.getAfter().contains("\"source\":\"direct\""));
     }
 
     @Test

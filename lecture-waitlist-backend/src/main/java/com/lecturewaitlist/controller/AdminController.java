@@ -1,14 +1,20 @@
 package com.lecturewaitlist.controller;
 
 import com.lecturewaitlist.common.ApiResponse;
+import com.lecturewaitlist.common.BizException;
+import com.lecturewaitlist.domain.AuditLogPage;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.WaitlistOrderView;
+import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.RegistrationExportService;
+import com.lecturewaitlist.service.UserPrincipal;
 import com.lecturewaitlist.service.WaitlistAuditService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,7 +31,8 @@ import java.util.Map;
  * 管理端接口（规则 14：/api/admin/** 由 SecurityConfig hasRole(admin) 门禁）。
  * 0-2：GET /health 演示 403 门禁；1-1：POST /lectures 发布讲座；
  * 2-5：GET /lectures/{id}/waitlist-audit?at= 只读回放候补顺序审计；
- * 3-2：GET /lectures/{id}/registrations.csv 导出报名名单。
+ * 3-2：GET /lectures/{id}/registrations.csv 导出报名名单；
+ * 3-3：GET /audit-logs 只读查看关键操作日志（游标分页）。
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -34,12 +41,15 @@ public class AdminController {
     private final LectureService lectureService;
     private final WaitlistAuditService waitlistAuditService;
     private final RegistrationExportService registrationExportService;
+    private final AuditLogQueryService auditLogQueryService;
 
     public AdminController(LectureService lectureService, WaitlistAuditService waitlistAuditService,
-                           RegistrationExportService registrationExportService) {
+                           RegistrationExportService registrationExportService,
+                           AuditLogQueryService auditLogQueryService) {
         this.lectureService = lectureService;
         this.waitlistAuditService = waitlistAuditService;
         this.registrationExportService = registrationExportService;
+        this.auditLogQueryService = auditLogQueryService;
     }
 
     @GetMapping("/health")
@@ -51,8 +61,21 @@ public class AdminController {
     }
 
     @PostMapping("/lectures")
-    public ApiResponse<Lecture> createLecture(@Valid @RequestBody CreateLectureRequest request) {
-        return ApiResponse.ok(lectureService.create(request));
+    public ApiResponse<Lecture> createLecture(@Valid @RequestBody CreateLectureRequest request,
+                                             Authentication authentication) {
+        return ApiResponse.ok(lectureService.create(principalId(authentication), request));
+    }
+
+    /**
+     * 3-3 关键操作日志：只读游标分页；{@code limit} 缺省 100、由 Service 夹取到 [1,200]。
+     */
+    @GetMapping("/audit-logs")
+    public ApiResponse<AuditLogPage> auditLogs(
+            @RequestParam(value = "lectureId", required = false) Long lectureId,
+            @RequestParam(value = "action", required = false) String action,
+            @RequestParam(value = "cursor", required = false) Long cursor,
+            @RequestParam(value = "limit", defaultValue = "100") Integer limit) {
+        return ApiResponse.ok(auditLogQueryService.list(lectureId, action, cursor, limit));
     }
 
     /**
@@ -86,5 +109,13 @@ public class AdminController {
             }
             throw e;
         }
+    }
+
+    private static Long principalId(Authentication authentication) {
+        // 管理员身份从 session 解析（规则 14）；SecurityConfig 保证此处 principal 为已认证用户。
+        if (authentication == null || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
+            throw new BizException("UNAUTHORIZED", "未认证或会话已失效", HttpStatus.UNAUTHORIZED);
+        }
+        return principal.id();
     }
 }

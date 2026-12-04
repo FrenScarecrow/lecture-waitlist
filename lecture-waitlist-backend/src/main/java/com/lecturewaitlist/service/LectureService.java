@@ -54,6 +54,8 @@ public class LectureService {
     private static final String ACTION_LEAVE = "leave";
     private static final String ACTION_CLEAR = "clear";
     private static final String ACTION_JOIN = "join";
+    private static final String ACTION_PUBLISH = "publish";
+    private static final String ACTION_REGISTER = "register";
     private static final String ACTOR_TYPE_USER = "user";
     private static final String ACTOR_TYPE_SYSTEM = "system";
 
@@ -78,7 +80,7 @@ public class LectureService {
     }
 
     @Transactional
-    public Lecture create(CreateLectureRequest request) {
+    public Lecture create(Long actorId, CreateLectureRequest request) {
         Instant now = clock.instant();
         Instant startAt = request.startAt();
         Instant endAt = request.endAt();
@@ -114,6 +116,17 @@ public class LectureService {
         lecture.setCreatedAt(now);
 
         lectureMapper.insert(lecture);
+
+        // 3-3 发布留痕：与 lecture 写入同事务（规则 10），actor = 发布管理员，after = 讲座快照。
+        AuditLog publishAudit = new AuditLog();
+        publishAudit.setActorId(actorId);
+        publishAudit.setActorType(ACTOR_TYPE_USER);
+        publishAudit.setLectureId(lecture.getId());
+        publishAudit.setAction(ACTION_PUBLISH);
+        publishAudit.setAfter(toJson(lectureSnapshot(lecture)));
+        publishAudit.setCreatedAt(now);
+        auditLogMapper.insert(publishAudit);
+
         return lecture;
     }
 
@@ -180,6 +193,16 @@ public class LectureService {
         } catch (DuplicateKeyException e) {
             throw new BizException("ALREADY_REGISTERED", "已报名该讲座", HttpStatus.CONFLICT);
         }
+
+        // 3-3 报名留痕：与 registration 写入同事务（规则 10），actor = 报名学生，after = 报名行快照。
+        AuditLog registerAudit = new AuditLog();
+        registerAudit.setActorId(studentId);
+        registerAudit.setActorType(ACTOR_TYPE_USER);
+        registerAudit.setLectureId(lectureId);
+        registerAudit.setAction(ACTION_REGISTER);
+        registerAudit.setAfter(toJson(registrationSnapshot(registration)));
+        registerAudit.setCreatedAt(now);
+        auditLogMapper.insert(registerAudit);
     }
 
     /**
@@ -532,6 +555,37 @@ public class LectureService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private Map<String, Object> lectureSnapshot(Lecture lecture) {
+        // 3-3 publish 审计快照：3.1 容量调整等后续故事可据此对照 lecture 变更历史。
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("id", lecture.getId());
+        snapshot.put("title", lecture.getTitle());
+        snapshot.put("startAt", lecture.getStartAt() == null ? null : lecture.getStartAt().toString());
+        snapshot.put("endAt", lecture.getEndAt() == null ? null : lecture.getEndAt().toString());
+        snapshot.put("capacity", lecture.getCapacity());
+        snapshot.put("regOpenAt", lecture.getRegOpenAt() == null ? null : lecture.getRegOpenAt().toString());
+        snapshot.put("regDeadline", lecture.getRegDeadline() == null ? null : lecture.getRegDeadline().toString());
+        snapshot.put("location", lecture.getLocation());
+        snapshot.put("speaker", lecture.getSpeaker());
+        snapshot.put("type", lecture.getType());
+        snapshot.put("createdAt", lecture.getCreatedAt() == null ? null : lecture.getCreatedAt().toString());
+        return snapshot;
+    }
+
+    private Map<String, Object> registrationSnapshot(Registration registration) {
+        // 3-3 register 审计快照：与 cancel/promote 的报名行 JSON 口径一致（硬删除后靠 before/after 还原）。
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("id", registration.getId());
+        snapshot.put("lectureId", registration.getLectureId());
+        snapshot.put("studentId", registration.getStudentId());
+        snapshot.put("source", registration.getSource());
+        snapshot.put("registeredAt", registration.getRegisteredAt() == null
+                ? null : registration.getRegisteredAt().toString());
+        snapshot.put("firstEnteredAt", registration.getFirstEnteredAt() == null
+                ? null : registration.getFirstEnteredAt().toString());
+        return snapshot;
     }
 
     private Map<String, Object> waitlistSnapshot(WaitlistEntry entry) {

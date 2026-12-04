@@ -22,4 +22,60 @@
         ORDER BY `id`
     </select>
 
+    <!-- 3-3 关键操作日志：左连接补齐讲座标题与操作人；只读、游标 id < cursor、按 id 倒序、LIMIT 一页 -->
+    <resultMap id="auditLogViewResult" type="com.lecturewaitlist.domain.AuditLogView">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="created_at" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+            <arg column="actor_id" javaType="java.lang.Long"/>
+            <arg column="actor_type" javaType="java.lang.String"/>
+            <arg column="actor_username" javaType="java.lang.String"/>
+            <arg column="actor_name" javaType="java.lang.String"/>
+            <arg column="lecture_id" javaType="java.lang.Long"/>
+            <arg column="lecture_title" javaType="java.lang.String"/>
+            <arg column="action" javaType="java.lang.String"/>
+            <arg column="seq" javaType="java.lang.Integer"/>
+            <arg column="cohort" javaType="java.lang.String"/>
+            <arg column="sort_ts" javaType="java.time.Instant"
+                 typeHandler="com.lecturewaitlist.handler.UtcInstantTypeHandler"/>
+            <arg column="before" javaType="java.lang.String"/>
+            <arg column="after" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findRecent" resultMap="auditLogViewResult">
+        SELECT
+            a.`id`,
+            a.`created_at`,
+            a.`actor_id`,
+            a.`actor_type`,
+            u.`username` AS `actor_username`,
+            u.`name` AS `actor_name`,
+            a.`lecture_id`,
+            l.`title` AS `lecture_title`,
+            a.`action`,
+            a.`seq`,
+            a.`cohort`,
+            a.`sort_ts`,
+            a.`before`,
+            a.`after`
+        FROM `audit_log` a
+        LEFT JOIN `user` u ON u.`id` = a.`actor_id`
+        LEFT JOIN `lecture` l ON l.`id` = a.`lecture_id`
+        <where>
+            <if test="lectureId != null">
+                AND a.`lecture_id` = #{lectureId}
+            </if>
+            <if test="action != null">
+                AND a.`action` = #{action}
+            </if>
+            <if test="cursor != null">
+                AND a.`id` &lt; #{cursor}
+            </if>
+        </where>
+        ORDER BY a.`id` DESC
+        LIMIT #{limit}
+    </select>
+
 </mapper>

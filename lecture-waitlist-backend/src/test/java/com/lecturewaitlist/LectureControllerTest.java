@@ -2,6 +2,7 @@ package com.lecturewaitlist;
 
 import com.lecturewaitlist.config.SecurityConfig;
 import com.lecturewaitlist.controller.AdminController;
+import com.lecturewaitlist.domain.AuditLog;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
@@ -9,6 +10,7 @@ import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
+import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.RegistrationExportService;
 import com.lecturewaitlist.service.UserPrincipal;
@@ -21,20 +23,25 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
@@ -81,6 +88,9 @@ class LectureControllerTest {
     @MockitoBean
     private RegistrationExportService registrationExportService;
 
+    @MockitoBean
+    private AuditLogQueryService auditLogQueryService;
+
     @Test
     void publishLectureReturns200AndDerivesRegDeadline() throws Exception {
         doAnswer(invocation -> {
@@ -114,6 +124,18 @@ class LectureControllerTest {
         assertEquals(Instant.parse("2026-12-04T23:30:00Z"), saved.getRegDeadline());
         assertEquals(NOW, saved.getCreatedAt());
         assertEquals(NOW, saved.getRegOpenAt());
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogMapper).insert(auditCaptor.capture());
+        AuditLog publishAudit = auditCaptor.getValue();
+        assertEquals("publish", publishAudit.getAction());
+        assertEquals("user", publishAudit.getActorType());
+        assertEquals(1L, publishAudit.getActorId());
+        assertEquals(42L, publishAudit.getLectureId());
+        assertEquals(NOW, publishAudit.getCreatedAt());
+        assertNull(publishAudit.getBefore());
+        assertTrue(publishAudit.getAfter().contains("\"title\":\"数据库原理\""));
+        assertTrue(publishAudit.getAfter().contains("\"capacity\":120"));
     }
 
     @Test
@@ -123,7 +145,7 @@ class LectureControllerTest {
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                        .with(adminAuth())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
@@ -141,7 +163,7 @@ class LectureControllerTest {
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                        .with(adminAuth())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnprocessableEntity())
@@ -158,7 +180,7 @@ class LectureControllerTest {
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                        .with(adminAuth())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnprocessableEntity())
@@ -175,7 +197,7 @@ class LectureControllerTest {
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                        .with(adminAuth())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnprocessableEntity())
@@ -192,7 +214,7 @@ class LectureControllerTest {
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                        .with(adminAuth())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnprocessableEntity())
@@ -209,7 +231,7 @@ class LectureControllerTest {
                 """;
 
         mockMvc.perform(post("/api/admin/lectures")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                        .with(adminAuth())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnprocessableEntity())
@@ -339,9 +361,16 @@ class LectureControllerTest {
 
     private ResultActions postAsAdmin(String body) throws Exception {
         return mockMvc.perform(post("/api/admin/lectures")
-                .with(SecurityMockMvcRequestPostProcessors.user("admin").roles("admin"))
+                .with(adminAuth())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    private RequestPostProcessor adminAuth() {
+        UserPrincipal principal = new UserPrincipal(1L, "admin", "hash", "助教", "admin");
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_admin")));
+        return SecurityMockMvcRequestPostProcessors.authentication(authentication);
     }
 
     @TestConfiguration

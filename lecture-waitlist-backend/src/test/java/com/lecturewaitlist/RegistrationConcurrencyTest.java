@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
         "spring.flyway.enabled=false"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Sql(scripts = "/registrationmapper-schema.sql")
+@Sql(scripts = "/cancelpromotion-schema.sql")
 class RegistrationConcurrencyTest {
 
     private static final int THREAD_COUNT = 100;

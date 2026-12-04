@@ -164,3 +164,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-export-csv.md`
   summary: 为 `AdminHome.vue` 的报名名单导出交互补自动化测试。
   evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-010 已确立范围外；缺失时若误删 `if (!res.ok)` 分支，会把错误 JSON 当 CSV 下载且 `npm run build` 仍通过。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-audit-log.md`
+  summary: 前端 `npm run build` 仅执行 `vite build`，不运行 `vue-tsc --noEmit`，TypeScript 类型错误不会阻断构建。
+  evidence: `lecture-waitlist-front/package.json` 的 build 脚本为 `vite build`；本次新增 `AuditLogView`/`AuditLogPage` 接口与模板字段无静态类型校验，属预存在的前端构建配置问题。

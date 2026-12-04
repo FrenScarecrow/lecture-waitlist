@@ -167,6 +167,104 @@
             </el-button>
           </el-form>
         </el-tab-pane>
+
+        <el-tab-pane label="关键操作日志" name="audit-logs">
+          <p class="welcome">LOGS</p>
+          <h2 class="publish-title">关键操作日志</h2>
+          <p class="publish-subtitle">按讲座与动作筛选，按时间倒序查看发布、报名、候补等关键操作及快照。</p>
+
+          <el-form label-position="top" class="publish-form">
+            <div class="form-row">
+              <el-form-item label="讲座 id（可选）" class="form-col">
+                <el-input
+                  v-model="logLectureId"
+                  placeholder="留空即全部讲座"
+                  clearable
+                  class="audit-id-input"
+                />
+              </el-form-item>
+
+              <el-form-item label="动作（可选）" class="form-col">
+                <el-select v-model="logAction" placeholder="全部动作" clearable class="log-action-select">
+                  <el-option label="全部动作" value="" />
+                  <el-option
+                    v-for="action in LOG_ACTIONS"
+                    :key="action"
+                    :label="ACTION_LABELS[action]"
+                    :value="action"
+                  />
+                </el-select>
+              </el-form-item>
+            </div>
+
+            <div class="publish-error" role="alert">{{ logError }}</div>
+
+            <el-button
+              type="primary"
+              size="large"
+              :loading="logLoading"
+              class="publish-submit"
+              @click="onLogSearch"
+            >
+              {{ logLoading ? '查询中…' : '查询日志' }}
+            </el-button>
+          </el-form>
+
+          <el-table
+            v-if="logItems.length"
+            :data="logItems"
+            class="audit-table"
+            row-key="id"
+          >
+            <el-table-column type="expand">
+              <template #default="{ row }">
+                <div class="log-detail">
+                  <div>
+                    <div class="log-detail-label">before</div>
+                    <pre class="log-pre">{{ prettyJson(row.before) }}</pre>
+                  </div>
+                  <div>
+                    <div class="log-detail-label">after</div>
+                    <pre class="log-pre">{{ prettyJson(row.after) }}</pre>
+                  </div>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="时间" min-width="160">
+              <template #default="{ row }">{{ formatShanghai(row.createdAt) }}</template>
+            </el-table-column>
+            <el-table-column label="讲座" min-width="160">
+              <template #default="{ row }">{{ lectureLabel(row) }}</template>
+            </el-table-column>
+            <el-table-column label="动作" width="100">
+              <template #default="{ row }">{{ ACTION_LABELS[row.action] || row.action }}</template>
+            </el-table-column>
+            <el-table-column label="操作人" min-width="140">
+              <template #default="{ row }">{{ actorLabel(row) }}</template>
+            </el-table-column>
+            <el-table-column label="顺序" width="80">
+              <template #default="{ row }">{{ row.seq ?? '—' }}</template>
+            </el-table-column>
+            <el-table-column label="队列" width="120">
+              <template #default="{ row }">{{ cohortLabel(row.cohort) }}</template>
+            </el-table-column>
+            <el-table-column label="排序时间" min-width="160">
+              <template #default="{ row }">{{ row.sortTs ? formatShanghai(row.sortTs) : '—' }}</template>
+            </el-table-column>
+          </el-table>
+
+          <p v-else-if="logQueried && !logLoading && !logError" class="log-empty">暂无日志</p>
+
+          <el-button
+            v-if="logNextCursor != null"
+            :loading="logLoadingMore"
+            :disabled="logLoading"
+            class="log-more"
+            @click="onLogLoadMore"
+          >
+            {{ logLoadingMore ? '加载中…' : '加载更多' }}
+          </el-button>
+        </el-tab-pane>
       </el-tabs>
     </div>
   </div>
@@ -184,6 +282,8 @@ import {
   ElMessage,
   ElTable,
   ElTableColumn,
+  ElSelect,
+  ElOption,
   ElTabPane,
   ElTabs
 } from 'element-plus'
@@ -230,6 +330,64 @@ const auditLoading = ref(false)
 const exportLectureId = ref<number>()
 const exportError = ref('')
 const exportLoading = ref(false)
+
+interface AuditLogView {
+  id: number
+  createdAt: string
+  actorId: number | null
+  actorType: string
+  actorUsername: string | null
+  actorName: string | null
+  lectureId: number | null
+  lectureTitle: string | null
+  action: string
+  seq: number | null
+  cohort: string | null
+  sortTs: string | null
+  before: string | null
+  after: string | null
+}
+
+interface AuditLogPage {
+  items: AuditLogView[]
+  nextCursor: number | null
+}
+
+const LOG_ACTIONS = ['publish', 'register', 'join', 'cancel', 'promote', 'leave', 'clear'] as const
+
+const ACTION_LABELS: Record<string, string> = {
+  publish: '发布讲座(publish)',
+  register: '报名(register)',
+  join: '加入候补(join)',
+  cancel: '取消报名(cancel)',
+  promote: '补位(promote)',
+  leave: '退出候补(leave)',
+  clear: '清空候补(clear)'
+}
+
+const logLectureId = ref('')
+const logAction = ref('')
+const logItems = ref<AuditLogView[]>([])
+const logNextCursor = ref<number | null>(null)
+const logAppliedQuery = ref('')
+const logQueried = ref(false)
+const logError = ref('')
+const logLoading = ref(false)
+const logLoadingMore = ref(false)
+// 请求序号：筛选变化/再次查询时自增，旧响应返回后据此丢弃，避免覆盖或追加到新列表。
+let logRequestSeq = 0
+
+// 筛选变化后旧结果不再对应当前条件：重置游标并清空已加载列表，同时作废进行中的请求。
+watch([logLectureId, logAction], () => {
+  logRequestSeq++
+  logLoading.value = false
+  logLoadingMore.value = false
+  logItems.value = []
+  logNextCursor.value = null
+  logAppliedQuery.value = ''
+  logQueried.value = false
+  logError.value = ''
+})
 
 // 讲座 id 或时点改动后清空旧结果，避免把上一次查询的数据误读为当前条件的结果。
 watch([auditLectureId, auditAt], () => {
@@ -312,6 +470,108 @@ const shanghaiDateTime = new Intl.DateTimeFormat('zh-CN', {
 
 function formatShanghai(iso: string): string {
   return shanghaiDateTime.format(new Date(iso))
+}
+
+// 3-3：actor_type='system' 或操作人信息缺失时统一显示「系统」。
+function actorLabel(row: AuditLogView): string {
+  if (row.actorType === 'system') return '系统'
+  const name = row.actorName || ''
+  const username = row.actorUsername || ''
+  if (name && username) return `${name}（${username}）`
+  return name || username || '系统'
+}
+
+function lectureLabel(row: AuditLogView): string {
+  if (row.lectureTitle) return row.lectureTitle
+  return row.lectureId == null ? '—' : `#${row.lectureId}`
+}
+
+function cohortLabel(cohort: string | null): string {
+  if (cohort === 'front') return '插队(front)'
+  if (cohort === 'normal') return '正常(normal)'
+  return '—'
+}
+
+// 快照按 JSON pretty-print；非法 JSON 回退原文，避免整行无法阅读。
+function prettyJson(raw: string | null): string {
+  if (raw == null || raw === '') return '—'
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2)
+  } catch {
+    return raw
+  }
+}
+
+function parseLogLectureId(): number | null | 'invalid' {
+  const raw = logLectureId.value.trim()
+  if (!raw) return null
+  if (!/^\d+$/.test(raw)) return 'invalid'
+  const id = Number(raw)
+  return Number.isSafeInteger(id) && id >= 1 ? id : 'invalid'
+}
+
+async function fetchLogPage(baseQuery: string, cursor: number | null): Promise<AuditLogPage> {
+  const params = new URLSearchParams(baseQuery)
+  if (cursor != null) params.set('cursor', String(cursor))
+  const query = params.toString()
+  const body = await request<AuditLogPage>(`/api/admin/audit-logs${query ? `?${query}` : ''}`)
+  return body.data
+}
+
+async function onLogSearch() {
+  logError.value = ''
+  const lectureId = parseLogLectureId()
+  if (lectureId === 'invalid') {
+    logError.value = '请输入有效的讲座 id'
+    return
+  }
+
+  const params = new URLSearchParams()
+  if (lectureId != null) params.set('lectureId', String(lectureId))
+  if (logAction.value) params.set('action', logAction.value)
+  const baseQuery = params.toString()
+
+  const seq = ++logRequestSeq
+  logLoading.value = true
+  try {
+    const page = await fetchLogPage(baseQuery, null)
+    if (seq !== logRequestSeq) return
+    logAppliedQuery.value = baseQuery
+    logItems.value = page.items
+    logNextCursor.value = page.nextCursor
+    logQueried.value = true
+  } catch (e) {
+    if (seq !== logRequestSeq) return
+    logItems.value = []
+    logNextCursor.value = null
+    logAppliedQuery.value = ''
+    logQueried.value = true
+    logError.value = e instanceof ApiError ? e.message : '查询失败，请稍后重试'
+  } finally {
+    if (seq === logRequestSeq) {
+      logLoading.value = false
+    }
+  }
+}
+
+async function onLogLoadMore() {
+  if (logNextCursor.value == null) return
+  logError.value = ''
+  const seq = ++logRequestSeq
+  logLoadingMore.value = true
+  try {
+    const page = await fetchLogPage(logAppliedQuery.value, logNextCursor.value)
+    if (seq !== logRequestSeq) return
+    logItems.value = [...logItems.value, ...page.items]
+    logNextCursor.value = page.nextCursor
+  } catch (e) {
+    if (seq !== logRequestSeq) return
+    logError.value = e instanceof ApiError ? e.message : '加载更多失败，请稍后重试'
+  } finally {
+    if (seq === logRequestSeq) {
+      logLoadingMore.value = false
+    }
+  }
 }
 
 async function onAuditQuery() {
@@ -453,6 +713,53 @@ async function onExport() {
 
 .audit-table {
   margin-top: 20px;
+}
+
+.log-action-select {
+  width: 100%;
+}
+
+.log-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.log-detail-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #8a8fa3;
+}
+
+.log-pre {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: #334155;
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.log-empty {
+  margin-top: 20px;
+  font-size: 14px;
+  color: #8a8fa3;
+  text-align: center;
+}
+
+.log-more {
+  width: 100%;
+  margin-top: 16px;
 }
 
 .publish-form :deep(.el-date-editor) {
