@@ -17,6 +17,7 @@ import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Calendar;
+import java.util.List;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,9 +106,29 @@ class RegistrationMapperTest {
         assertEquals(1, registrationMapper.countByLecture(2L));
     }
 
+    @Test
+    void findByLectureOrderedSortsByRegisteredAtThenId() {
+        insertRegistrationAt(1L, 101L, Instant.parse("2026-12-01T09:00:00Z"));
+        insertRegistrationAt(1L, 102L, Instant.parse("2026-12-01T08:00:00Z"));
+        insertRegistrationAt(1L, 103L, Instant.parse("2026-12-01T07:00:00Z"));
+        insertRegistrationAt(2L, 201L, Instant.parse("2026-12-01T06:00:00Z"));
+        // 同一报名时间：id 升序兜底（插入顺序即 id 顺序）。
+        insertRegistrationAt(1L, 104L, Instant.parse("2026-12-01T08:00:00Z"));
+
+        List<Registration> rows = registrationMapper.findByLectureOrdered(1L);
+
+        assertEquals(List.of(103L, 102L, 104L, 101L),
+                rows.stream().map(Registration::getStudentId).toList());
+    }
+
     private void insertRegistration(Long lectureId, Long studentId) {
         Registration registration = registration(lectureId, studentId, "direct",
                 Instant.parse("2026-12-01T08:00:00Z"), Instant.parse("2026-12-01T08:00:00Z"));
+        registrationMapper.insert(registration);
+    }
+
+    private void insertRegistrationAt(Long lectureId, Long studentId, Instant registeredAt) {
+        Registration registration = registration(lectureId, studentId, "direct", registeredAt, registeredAt);
         registrationMapper.insert(registration);
     }
 

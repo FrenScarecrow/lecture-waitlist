@@ -10,6 +10,7 @@ import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.LectureService;
+import com.lecturewaitlist.service.RegistrationExportService;
 import com.lecturewaitlist.service.UserPrincipal;
 import com.lecturewaitlist.service.WaitlistAuditService;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,9 @@ class LectureControllerTest {
 
     @MockitoBean
     private WaitlistAuditService waitlistAuditService;
+
+    @MockitoBean
+    private RegistrationExportService registrationExportService;
 
     @Test
     void publishLectureReturns200AndDerivesRegDeadline() throws Exception {

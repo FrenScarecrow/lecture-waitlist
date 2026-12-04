@@ -73,4 +73,12 @@
         ORDER BY l.start_at, l.id
     </select>
 
+    <!-- 3-2 报名名单导出：报名时间升序，id 兜底同一时间戳 -->
+    <select id="findByLectureOrdered" resultType="com.lecturewaitlist.domain.Registration">
+        SELECT *
+        FROM `registration`
+        WHERE `lecture_id` = #{lectureId}
+        ORDER BY `registered_at`, `id`
+    </select>
+
 </mapper>

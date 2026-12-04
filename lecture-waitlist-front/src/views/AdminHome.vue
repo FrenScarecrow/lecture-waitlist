@@ -135,6 +135,36 @@
         </el-table-column>
       </el-table>
     </div>
+
+    <div class="export-card">
+      <p class="welcome">EXPORT</p>
+      <h2 class="publish-title">报名名单导出</h2>
+      <p class="publish-subtitle">输入讲座 id，下载 CSV 名单（报名者在前，候补者按顺序在后）。</p>
+
+      <el-form label-position="top" class="publish-form">
+        <el-form-item label="讲座 id" required>
+          <el-input-number
+            v-model="exportLectureId"
+            :min="1"
+            :step="1"
+            :step-strictly="true"
+            class="export-id-input"
+          />
+        </el-form-item>
+
+        <div class="publish-error" role="alert">{{ exportError }}</div>
+
+        <el-button
+          type="primary"
+          size="large"
+          :loading="exportLoading"
+          class="publish-submit"
+          @click="onExport"
+        >
+          {{ exportLoading ? '导出中…' : '导出 CSV' }}
+        </el-button>
+      </el-form>
+    </div>
   </div>
 </template>
 
@@ -188,6 +218,10 @@ const auditAt = ref<Date | null>(null)
 const auditResult = ref<WaitlistOrderView | null>(null)
 const auditError = ref('')
 const auditLoading = ref(false)
+
+const exportLectureId = ref<number>()
+const exportError = ref('')
+const exportLoading = ref(false)
 
 // 讲座 id 或时点改动后清空旧结果，避免把上一次查询的数据误读为当前条件的结果。
 watch([auditLectureId, auditAt], () => {
@@ -294,6 +328,50 @@ async function onAuditQuery() {
     auditLoading.value = false
   }
 }
+
+// 3-2：CSV 是附件下载，不走 JSON envelope，故用原生 fetch 取 blob；失败响应仍解析 envelope 文案。
+async function onExport() {
+  exportError.value = ''
+  const id = exportLectureId.value
+  if (id == null || !Number.isInteger(id) || id < 1) {
+    exportError.value = '请输入有效的讲座 id'
+    return
+  }
+
+  exportLoading.value = true
+  try {
+    const res = await fetch(`/api/admin/lectures/${id}/registrations.csv`, {
+      credentials: 'same-origin'
+    })
+    if (!res.ok) {
+      let code = 'ERROR'
+      let message = `导出失败（HTTP ${res.status}）`
+      try {
+        const body = (await res.json()) as { code?: string; message?: string }
+        if (body.code) code = body.code
+        if (body.message) message = body.message
+      } catch {
+        // 非 JSON 错误体：沿用状态码文案
+      }
+      throw new ApiError(code, message, res.status)
+    }
+
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `lecture-${id}-registrations.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    // 延迟释放，避免部分浏览器在 click() 返回后仍读取 blob 导致下载被取消。
+    setTimeout(() => URL.revokeObjectURL(url), 0)
+  } catch (e) {
+    exportError.value = e instanceof ApiError ? e.message : '导出失败，请稍后重试'
+  } finally {
+    exportLoading.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -306,7 +384,8 @@ async function onAuditQuery() {
 }
 
 .publish-card,
-.audit-card {
+.audit-card,
+.export-card {
   width: 100%;
   max-width: 720px;
   padding: 32px 40px;
@@ -356,6 +435,10 @@ async function onAuditQuery() {
 }
 
 .audit-id-input {
+  width: 160px;
+}
+
+.export-id-input {
   width: 160px;
 }
 

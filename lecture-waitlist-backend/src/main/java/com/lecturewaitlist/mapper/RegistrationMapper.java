@@ -36,4 +36,10 @@ public interface RegistrationMapper {
      * 按 {@code l.start_at, l.id} 升序；只返回展示字段（不含 studentId）。
      */
     List<MyRegistrationItem> findByStudentId(@Param("studentId") Long studentId);
+
+    /**
+     * 3-2 报名名单导出：按报名时间升序读取该讲座全部报名行（{@code registered_at, id}），
+     * 学号/姓名由 {@code user} 表补齐；纯只读，不加锁、不开事务（规则 2）。
+     */
+    List<Registration> findByLectureOrdered(@Param("lectureId") Long lectureId);
 }

@@ -2,7 +2,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-1-publish-lecture.md`
   summary: 让 `LectureMapper` 测试跑在真实 Flyway `V1__schema.sql` 上，消除 H2 手写副本与迁移的漂移风险。
-  evidence: V1 含 `ENGINE/CHARSET/COLLATE/COMMENT/ROW_FORMAT` 等 H2（MODE=MySQL）不支持的语法，且本机无 Docker 无法走 Testcontainers/真实 MySQL；当前 `lecturemapper-schema.sql` 列映射忠实、但 V1 列变更会漏检，需一次测试基础设施决策（Flyway-on-H2 兼容化或引入 Testcontainers）。
+  evidence: V1 含 `ENGINE/CHARSET/COLLATE/COMMENT/ROW_FORMAT` 等 H2（MODE=MySQL）不支持的语法，且本机无 Docker 无法走 Testcontainers/真实 MySQL；当前 `lecturemapper-schema.sql` 列映射忠实、但 V1 列变更会漏检，需一次测试基础设施决策（Flyway-on-H2 兼容化或引入 Testcontainers）。漂移面已扩散到多份手写 schema 与多个测试类（`cancelpromotion-schema.sql`、`registrationmapper-schema.sql`、`waitlistmapper-schema.sql`、`usermapper-schema.sql`，被 `CancelPromotionServiceTest`、`WaitlistAuditRoundTripTest`、`LectureMapperTest`、`RegistrationMapperTest`、`RegistrationExportServiceTest`、`WaitlistMapperTest`、`UserMapperTest` 等使用），统一治理成本随测试类增加持续上升。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-1-publish-lecture.md`
   summary: 为 `AdminHome.vue` 的发布表单补前端组件/端到端测试，锁定实际 POST 体（时间序列化、可选字段 null 折叠）。
@@ -156,3 +156,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-0-1-project-scaffold.md`
   summary: `LoginRequest`/`CreateLectureRequest` 的 `@Size` 上界校验分支零用例，超长输入不会被测试拦截。
   evidence: 验证缺口评审已确认 `src/test` 无 `repeat(`/超长输入用例；删除任一 `@Size` 不会有测试失败，属 1-1 故事。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-export-csv.md`
+  summary: 将 CSV 公式注入防护从 spec 指定的 `= + - @` 扩展到 OWASP 建议的 TAB（0x09）/CR（0x0D）及前导空白场景。
+  evidence: `RegistrationExportService.sanitize` 仅判断首字符四个符号，spec 明确限定该范围；若 `user.name` 存在用户可写或外部导入路径，`\t=`/`\r=` 开头仍可能被 Excel 解析为公式；需先确认姓名数据来源，再决定是否扩围。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-export-csv.md`
+  summary: 为 `AdminHome.vue` 的报名名单导出交互补自动化测试。
+  evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-010 已确立范围外；缺失时若误删 `if (!res.ok)` 分支，会把错误 JSON 当 CSV 下载且 `npm run build` 仍通过。
