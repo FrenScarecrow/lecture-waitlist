@@ -1,169 +1,173 @@
 <template>
   <div class="admin-home">
-    <div class="publish-card">
-      <p class="welcome">ADMIN</p>
-      <h2 class="publish-title">发布讲座</h2>
-      <p class="publish-subtitle">填写讲座信息，发布后学生即可浏览报名。</p>
+    <div class="admin-card">
+      <el-tabs v-model="activeTab" class="admin-tabs">
+        <el-tab-pane label="发布讲座" name="publish">
+          <p class="welcome">ADMIN</p>
+          <h2 class="publish-title">发布讲座</h2>
+          <p class="publish-subtitle">填写讲座信息，发布后学生即可浏览报名。</p>
 
-      <el-form label-position="top" class="publish-form">
-        <el-form-item label="标题" required>
-          <el-input v-model="title" placeholder="例如：数据库系统导论" maxlength="200" />
-        </el-form-item>
+          <el-form label-position="top" class="publish-form">
+            <el-form-item label="标题" required>
+              <el-input v-model="title" placeholder="例如：数据库系统导论" maxlength="200" />
+            </el-form-item>
 
-        <div class="form-row">
-          <el-form-item label="开始时间" required class="form-col">
-            <el-date-picker
-              v-model="startAt"
-              type="datetime"
-              placeholder="选择开始时间"
-              format="YYYY-MM-DD HH:mm"
-            />
-          </el-form-item>
+            <div class="form-row">
+              <el-form-item label="开始时间" required class="form-col">
+                <el-date-picker
+                  v-model="startAt"
+                  type="datetime"
+                  placeholder="选择开始时间"
+                  format="YYYY-MM-DD HH:mm"
+                />
+              </el-form-item>
 
-          <el-form-item label="结束时间" required class="form-col">
-            <el-date-picker
-              v-model="endAt"
-              type="datetime"
-              placeholder="选择结束时间"
-              format="YYYY-MM-DD HH:mm"
-            />
-          </el-form-item>
-        </div>
+              <el-form-item label="结束时间" required class="form-col">
+                <el-date-picker
+                  v-model="endAt"
+                  type="datetime"
+                  placeholder="选择结束时间"
+                  format="YYYY-MM-DD HH:mm"
+                />
+              </el-form-item>
+            </div>
 
-        <el-form-item label="容量" required>
-          <el-input-number v-model="capacity" :min="1" :step="1" :step-strictly="true" class="capacity-input" />
-        </el-form-item>
+            <el-form-item label="容量" required>
+              <el-input-number v-model="capacity" :min="1" :step="1" :step-strictly="true" class="capacity-input" />
+            </el-form-item>
 
-        <el-form-item label="报名开始时间（可选，留空即发布后立即开放报名）">
-          <el-date-picker
-            v-model="regOpenAt"
-            type="datetime"
-            placeholder="选择报名开始时间"
-            format="YYYY-MM-DD HH:mm"
-          />
-        </el-form-item>
+            <el-form-item label="报名开始时间（可选，留空即发布后立即开放报名）">
+              <el-date-picker
+                v-model="regOpenAt"
+                type="datetime"
+                placeholder="选择报名开始时间"
+                format="YYYY-MM-DD HH:mm"
+              />
+            </el-form-item>
 
-        <el-form-item label="报名截止（自动派生 = 开始前 30 分钟）">
-          <div class="deadline-display">{{ deadlineLabel }}</div>
-        </el-form-item>
+            <el-form-item label="报名截止（自动派生 = 开始前 30 分钟）">
+              <div class="deadline-display">{{ deadlineLabel }}</div>
+            </el-form-item>
 
-        <el-form-item label="地点（可选）">
-          <el-input v-model="location" placeholder="例如：一教 101" maxlength="200" />
-        </el-form-item>
+            <el-form-item label="地点（可选）">
+              <el-input v-model="location" placeholder="例如：一教 101" maxlength="200" />
+            </el-form-item>
 
-        <el-form-item label="主讲人（可选）">
-          <el-input v-model="speaker" placeholder="例如：张三" maxlength="100" />
-        </el-form-item>
+            <el-form-item label="主讲人（可选）">
+              <el-input v-model="speaker" placeholder="例如：张三" maxlength="100" />
+            </el-form-item>
 
-        <el-form-item label="类型（可选）">
-          <el-input v-model="type" placeholder="例如：讲座 / 培训 / 答疑" maxlength="50" />
-        </el-form-item>
+            <el-form-item label="类型（可选）">
+              <el-input v-model="type" placeholder="例如：讲座 / 培训 / 答疑" maxlength="50" />
+            </el-form-item>
 
-        <div class="publish-error" role="alert">{{ error }}</div>
+            <div class="publish-error" role="alert">{{ error }}</div>
 
-        <el-button
-          type="primary"
-          size="large"
-          :loading="submitting"
-          class="publish-submit"
-          @click="onSubmit"
-        >
-          {{ submitting ? '发布中…' : '发布讲座' }}
-        </el-button>
-      </el-form>
-    </div>
+            <el-button
+              type="primary"
+              size="large"
+              :loading="submitting"
+              class="publish-submit"
+              @click="onSubmit"
+            >
+              {{ submitting ? '发布中…' : '发布讲座' }}
+            </el-button>
+          </el-form>
+        </el-tab-pane>
 
-    <div class="audit-card">
-      <p class="welcome">AUDIT</p>
-      <h2 class="publish-title">候补顺序审计</h2>
-      <p class="publish-subtitle">输入讲座 id 与可选时点（Asia/Shanghai），还原该时点的候补顺序。</p>
+        <el-tab-pane label="候补顺序审计" name="audit">
+          <p class="welcome">AUDIT</p>
+          <h2 class="publish-title">候补顺序审计</h2>
+          <p class="publish-subtitle">输入讲座 id 与可选时点（Asia/Shanghai），还原该时点的候补顺序。</p>
 
-      <el-form label-position="top" class="publish-form">
-        <div class="form-row">
-          <el-form-item label="讲座 id" required class="form-col">
-            <el-input-number
-              v-model="auditLectureId"
-              :min="1"
-              :step="1"
-              :step-strictly="true"
-              class="audit-id-input"
-            />
-          </el-form-item>
+          <el-form label-position="top" class="publish-form">
+            <div class="form-row">
+              <el-form-item label="讲座 id" required class="form-col">
+                <el-input-number
+                  v-model="auditLectureId"
+                  :min="1"
+                  :step="1"
+                  :step-strictly="true"
+                  class="audit-id-input"
+                />
+              </el-form-item>
 
-          <el-form-item label="时点（可选，留空即当前时刻，Asia/Shanghai）" class="form-col">
-            <el-date-picker
-              v-model="auditAt"
-              type="datetime"
-              placeholder="选择时点"
-              format="YYYY-MM-DD HH:mm"
-              clearable
-            />
-          </el-form-item>
-        </div>
+              <el-form-item label="时点（可选，留空即当前时刻，Asia/Shanghai）" class="form-col">
+                <el-date-picker
+                  v-model="auditAt"
+                  type="datetime"
+                  placeholder="选择时点"
+                  format="YYYY-MM-DD HH:mm"
+                  clearable
+                />
+              </el-form-item>
+            </div>
 
-        <div class="publish-error" role="alert">{{ auditError }}</div>
+            <div class="publish-error" role="alert">{{ auditError }}</div>
 
-        <el-button
-          type="primary"
-          size="large"
-          :loading="auditLoading"
-          class="publish-submit"
-          @click="onAuditQuery"
-        >
-          {{ auditLoading ? '查询中…' : '查询候补顺序' }}
-        </el-button>
-      </el-form>
+            <el-button
+              type="primary"
+              size="large"
+              :loading="auditLoading"
+              class="publish-submit"
+              @click="onAuditQuery"
+            >
+              {{ auditLoading ? '查询中…' : '查询候补顺序' }}
+            </el-button>
+          </el-form>
 
-      <el-table
-        v-if="auditResult"
-        :data="auditResult.entries"
-        class="audit-table"
-        empty-text="该时点候补队列为空"
-      >
-        <el-table-column prop="seq" label="顺序" width="80" />
-        <el-table-column label="学号" min-width="120">
-          <template #default="{ row }">{{ row.username || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="姓名" min-width="120">
-          <template #default="{ row }">{{ row.name || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="队列" width="100">
-          <template #default="{ row }">{{ row.cohort === 'front' ? '插队(front)' : '正常(normal)' }}</template>
-        </el-table-column>
-        <el-table-column label="加入时间" min-width="160">
-          <template #default="{ row }">{{ formatShanghai(row.joinedAt) }}</template>
-        </el-table-column>
-      </el-table>
-    </div>
+          <el-table
+            v-if="auditResult"
+            :data="auditResult.entries"
+            class="audit-table"
+            empty-text="该时点候补队列为空"
+          >
+            <el-table-column prop="seq" label="顺序" width="80" />
+            <el-table-column label="学号" min-width="120">
+              <template #default="{ row }">{{ row.username || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="姓名" min-width="120">
+              <template #default="{ row }">{{ row.name || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="队列" width="100">
+              <template #default="{ row }">{{ row.cohort === 'front' ? '插队(front)' : '正常(normal)' }}</template>
+            </el-table-column>
+            <el-table-column label="加入时间" min-width="160">
+              <template #default="{ row }">{{ formatShanghai(row.joinedAt) }}</template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
 
-    <div class="export-card">
-      <p class="welcome">EXPORT</p>
-      <h2 class="publish-title">报名名单导出</h2>
-      <p class="publish-subtitle">输入讲座 id，下载 CSV 名单（报名者在前，候补者按顺序在后）。</p>
+        <el-tab-pane label="报名名单导出" name="export">
+          <p class="welcome">EXPORT</p>
+          <h2 class="publish-title">报名名单导出</h2>
+          <p class="publish-subtitle">输入讲座 id，下载 CSV 名单（报名者在前，候补者按顺序在后）。</p>
 
-      <el-form label-position="top" class="publish-form">
-        <el-form-item label="讲座 id" required>
-          <el-input-number
-            v-model="exportLectureId"
-            :min="1"
-            :step="1"
-            :step-strictly="true"
-            class="export-id-input"
-          />
-        </el-form-item>
+          <el-form label-position="top" class="publish-form">
+            <el-form-item label="讲座 id" required>
+              <el-input-number
+                v-model="exportLectureId"
+                :min="1"
+                :step="1"
+                :step-strictly="true"
+                class="export-id-input"
+              />
+            </el-form-item>
 
-        <div class="publish-error" role="alert">{{ exportError }}</div>
+            <div class="publish-error" role="alert">{{ exportError }}</div>
 
-        <el-button
-          type="primary"
-          size="large"
-          :loading="exportLoading"
-          class="publish-submit"
-          @click="onExport"
-        >
-          {{ exportLoading ? '导出中…' : '导出 CSV' }}
-        </el-button>
-      </el-form>
+            <el-button
+              type="primary"
+              size="large"
+              :loading="exportLoading"
+              class="publish-submit"
+              @click="onExport"
+            >
+              {{ exportLoading ? '导出中…' : '导出 CSV' }}
+            </el-button>
+          </el-form>
+        </el-tab-pane>
+      </el-tabs>
     </div>
   </div>
 </template>
@@ -179,11 +183,15 @@ import {
   ElButton,
   ElMessage,
   ElTable,
-  ElTableColumn
+  ElTableColumn,
+  ElTabPane,
+  ElTabs
 } from 'element-plus'
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
 import { request, ApiError } from '@/composables/useAuth'
+
+const activeTab = ref('publish')
 
 const title = ref('')
 const startAt = ref<Date | null>(null)
@@ -379,20 +387,21 @@ async function onExport() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
   padding: 24px;
 }
 
-.publish-card,
-.audit-card,
-.export-card {
+.admin-card {
   width: 100%;
-  max-width: 720px;
-  padding: 32px 40px;
+  max-width: 960px;
+  padding: 24px 28px;
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
   box-shadow: 0 8px 30px rgba(15, 40, 70, 0.05);
+}
+
+.admin-tabs :deep(.el-tabs__header) {
+  margin-bottom: 24px;
 }
 
 .welcome {
