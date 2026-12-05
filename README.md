@@ -90,3 +90,41 @@ CREATE DATABASE IF NOT EXISTS `lecture_waitlist`
 ## 可选：Docker
 
 提供 `docker-compose.yml`（`backend` + `mysql` 两容器），标注为**可选**、不作为验收前提；本机无 Docker 时使用上面的本地 MySQL 主路径。
+
+## AI 使用声明
+
+本项目全程使用 AI 辅助开发，所有使用环节如实记录如下。
+
+**使用的工具与模型**
+
+| 阶段 | 客户端 | 接入模型 |
+| --- | --- | --- |
+| 规划产物与故事 0-1～2-5 | Claude Code 终端版 | DeepSeek V4 Flash |
+| 0-3 学生个人中心、3.x 故事、实验 A | Trae IDE | DeepSeek V4.1 Flash |
+
+两套客户端使用的是同一套 BMAD-Method v6.12.4 技能集，仓库中的 `.claude/skills/` 与 `.trae/skills/` 即对应物。
+
+**AI 承担的工作**
+
+- 分析阶段：产品简报的初稿由 AI 起草，包括问题陈述、目标用户与成功度量。
+- 规划与方案：PRD、架构与 ADR、史诗与故事拆分、project-context 的 20 条实现规则，均由 AI 生成。
+- 实施：每个故事的代码、测试与文档由 AI 编写，并在提交前自测。
+- 评审：每个故事完成后由 AI 执行多轮代码评审，逐条给出发现与严重度。
+- 加分项：`rule-compliance-check` 工作流由 bmb 模块构建，用于按 20 条规则自动校验代码改动。
+
+**人承担的工作**
+
+- 选题、范围裁剪、架构取舍与技术栈决策；
+- 对 AI 每条建议的采纳与否——共 16 条记录在 `decision-log.md`，其中否决 8 条；
+- 需求与排期判断，例如 3.1 暂缓、实验 A 的分组设计；
+- 所有对外交付内容的最终确认与提交。
+
+**可核查的证据**
+
+- `decision-log.md`：16 条决策，每条包含触发、建议、判断、结果、验证五项；
+- `_bmad-output/`：各阶段规划产物，以及每条故事的 spec 与评审 triage 记录；
+- `retrospective.md`：过程度量、实验 A 结论与已知局限；
+- 会话记录：Claude Code 存于 `~/.claude/projects`，Trae 存于客户端本地，作为决策日志的原始依据。
+
+
+
