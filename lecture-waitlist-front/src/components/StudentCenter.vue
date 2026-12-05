@@ -197,7 +197,13 @@ async function openNotification(notification: StudentNotification) {
 }
 
 function sourceLabel(source: string): string {
-  return source === 'promoted' ? '候补补位' : '直接报名'
+  if (source === 'promoted') {
+    return '候补补位'
+  }
+  if (source === 'transfer') {
+    return '名额转让'
+  }
+  return '直接报名'
 }
 
 function cohortLabel(cohort: string): string {

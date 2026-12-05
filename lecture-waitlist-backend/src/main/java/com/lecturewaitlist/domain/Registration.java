@@ -5,7 +5,8 @@ import java.time.Instant;
 /**
  * {@code registration} 表实体（1-3 报名，写行）。
  * 时间一律 UTC（规则 7）：{@code registered_at}/{@code first_entered_at} 用 {@link Instant} 表达。
- * {@code source} ∈ {direct, promoted}：直接报名 = {@code direct}，补位 = {@code promoted}（ADR-004）。
+ * {@code source} ∈ {direct, promoted, transfer}：直接报名 = {@code direct}，补位 = {@code promoted}（ADR-004），
+ * 名额转让 = {@code transfer}。
  * 唯一约束 {@code UNIQUE(lecture_id, student_id)} 是防双占最后防线（规则 9）。
  */
 public class Registration {

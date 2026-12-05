@@ -271,6 +271,11 @@ class AuthSecurityTest {
             }
 
             @Override
+            public User findById(Long id) {
+                return null;
+            }
+
+            @Override
             public List<User> findByIds(List<Long> ids) {
                 return List.of();
             }

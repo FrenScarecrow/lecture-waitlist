@@ -7,6 +7,7 @@ import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
+import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.LectureService;
 import org.junit.jupiter.api.Test;
@@ -248,7 +249,8 @@ class LeaveWaitlistServiceTest {
 
         LectureService service = new LectureService(
                 lectureMapperMock, mock(RegistrationMapper.class), waitlistMapperMock,
-                notificationMapperMock, auditLogMapperMock, new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
+                notificationMapperMock, mock(UserMapper.class), auditLogMapperMock,
+                new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
 
         BizException ex = assertThrows(BizException.class, () -> service.leaveWaitlist(7L, 101L));
 

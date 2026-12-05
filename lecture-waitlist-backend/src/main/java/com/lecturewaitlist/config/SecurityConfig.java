@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/lectures/*/cancel").hasRole("student")
                         .requestMatchers("/api/lectures/*/join-waitlist").hasRole("student")
                         .requestMatchers("/api/lectures/*/leave-waitlist").hasRole("student")
+                        .requestMatchers("/api/lectures/*/transfer").hasRole("student")
                         .requestMatchers("/api/student/**").hasRole("student")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())

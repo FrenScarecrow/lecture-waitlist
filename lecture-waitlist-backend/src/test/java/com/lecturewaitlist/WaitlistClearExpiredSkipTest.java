@@ -6,6 +6,7 @@ import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
+import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.LectureService;
 import org.junit.jupiter.api.Test;
@@ -104,7 +105,8 @@ class WaitlistClearExpiredSkipTest {
     private LectureService service(LectureMapper lectureMapper, WaitlistMapper waitlistMapper,
                                    NotificationMapper notificationMapper, AuditLogMapper auditLogMapper) {
         return new LectureService(lectureMapper, mock(RegistrationMapper.class), waitlistMapper,
-                notificationMapper, auditLogMapper, new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
+                notificationMapper, mock(UserMapper.class), auditLogMapper,
+                new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private Lecture expiredLecture() {

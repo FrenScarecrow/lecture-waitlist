@@ -59,7 +59,7 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="操作" width="120" fixed="right">
+              <el-table-column label="操作" width="220" fixed="right">
                 <template #default="{ row }">
                   <el-button
                     v-if="canRegister(row)"
@@ -68,13 +68,20 @@
                     :loading="registeringId === row.id"
                     @click="register(row)"
                   >报名</el-button>
-                  <el-button
-                    v-else-if="canCancel(row)"
-                    type="warning"
-                    size="small"
-                    :loading="cancellingId === row.id"
-                    @click="cancel(row)"
-                  >取消报名</el-button>
+                  <template v-else-if="canCancel(row)">
+                    <el-button
+                      type="warning"
+                      size="small"
+                      :loading="cancellingId === row.id"
+                      @click="cancel(row)"
+                    >取消报名</el-button>
+                    <el-button
+                      type="primary"
+                      size="small"
+                      plain
+                      @click="openTransfer(row)"
+                    >转让名额</el-button>
+                  </template>
                   <el-button
                     v-else-if="canJoinWaitlist(row)"
                     type="primary"
@@ -99,12 +106,31 @@
         </el-tab-pane>
       </el-tabs>
     </div>
+
+    <el-dialog v-model="transferDialogVisible" title="转让报名名额" width="420px">
+      <p class="transfer-hint">
+        将《{{ transferRow?.title }}》的名额转让给同学后，您将不再占用该名额，受让同学变为已报名。
+      </p>
+      <el-input
+        v-model="transferTarget"
+        placeholder="请输入受让同学学号"
+        maxlength="50"
+        clearable
+        @keyup.enter="submitTransfer"
+      />
+      <template #footer>
+        <el-button @click="transferDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="transferSubmitting" @click="submitTransfer">
+          确认转让
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElButton, ElMessage, ElTable, ElTableColumn, ElTabPane, ElTabs, ElTag } from 'element-plus'
+import { ElButton, ElDialog, ElInput, ElMessage, ElTable, ElTableColumn, ElTabPane, ElTabs, ElTag } from 'element-plus'
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
 import StudentCenter from '@/components/StudentCenter.vue'
@@ -135,6 +161,10 @@ const registeringId = ref<number | null>(null)
 const cancellingId = ref<number | null>(null)
 const joiningId = ref<number | null>(null)
 const leavingId = ref<number | null>(null)
+const transferDialogVisible = ref(false)
+const transferTarget = ref('')
+const transferRow = ref<LectureItem | null>(null)
+const transferSubmitting = ref(false)
 
 async function loadLectures() {
   loading.value = true
@@ -227,12 +257,50 @@ async function leaveWaitlist(row: LectureItem) {
   }
 }
 
+function openTransfer(row: LectureItem) {
+  transferRow.value = row
+  transferTarget.value = ''
+  transferDialogVisible.value = true
+}
+
+async function submitTransfer() {
+  if (!transferRow.value) {
+    return
+  }
+  const targetUsername = transferTarget.value.trim()
+  if (!targetUsername) {
+    ElMessage.warning('请输入受让同学学号')
+    return
+  }
+
+  transferSubmitting.value = true
+  try {
+    await request<void>(`/api/lectures/${transferRow.value.id}/transfer`, {
+      method: 'POST',
+      body: JSON.stringify({ targetUsername })
+    })
+    ElMessage.success('名额转让成功')
+    transferDialogVisible.value = false
+  } catch (e) {
+    // 失败时保留弹窗，方便修正学号后重试
+    ElMessage.error(e instanceof ApiError ? e.message : '转让失败，请稍后重试')
+  } finally {
+    transferSubmitting.value = false
+  }
+
+  try {
+    await loadLectures()
+  } catch {
+    // loadLectures 已内部捕获并置 error，这里只做兜底
+  }
+}
+
 // 报名中且有余量且未报名且未候补才显示报名按钮（脏态「未满 + 已候补」应走退出候补，避免必得 409）。
 function canRegister(row: LectureItem): boolean {
   return !row.registered && !row.waitlisted && regStatus(row).state === 'open' && row.remaining > 0
 }
 
-// 已报名且在报名窗口内才显示取消按钮（取消窗口与报名一致）。
+// 已报名且在报名窗口内才显示取消/转让按钮（取消与转让窗口均与报名一致）。
 function canCancel(row: LectureItem): boolean {
   return row.registered && regStatus(row).state === 'open'
 }
@@ -394,6 +462,13 @@ onMounted(loadLectures)
 
 .availability.waitlisted {
   color: #d97706;
+}
+
+.transfer-hint {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #4b5563;
 }
 
 @media (max-width: 640px) {

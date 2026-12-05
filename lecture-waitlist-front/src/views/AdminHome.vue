@@ -423,7 +423,7 @@ interface AuditLogPage {
   nextCursor: number | null
 }
 
-const LOG_ACTIONS = ['publish', 'resize', 'register', 'join', 'cancel', 'promote', 'leave', 'clear'] as const
+const LOG_ACTIONS = ['publish', 'resize', 'register', 'join', 'cancel', 'promote', 'leave', 'clear', 'transfer'] as const
 
 const ACTION_LABELS: Record<string, string> = {
   publish: '发布讲座(publish)',
@@ -433,7 +433,8 @@ const ACTION_LABELS: Record<string, string> = {
   cancel: '取消报名(cancel)',
   promote: '补位(promote)',
   leave: '退出候补(leave)',
-  clear: '清空候补(clear)'
+  clear: '清空候补(clear)',
+  transfer: '名额转让(transfer)'
 }
 
 const logLectureId = ref('')

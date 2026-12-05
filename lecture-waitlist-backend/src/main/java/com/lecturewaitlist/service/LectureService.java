@@ -8,11 +8,13 @@ import com.lecturewaitlist.domain.LectureListItem;
 import com.lecturewaitlist.domain.Notification;
 import com.lecturewaitlist.domain.Registration;
 import com.lecturewaitlist.domain.ResizeCapacityResult;
+import com.lecturewaitlist.domain.User;
 import com.lecturewaitlist.domain.WaitlistEntry;
 import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
 import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
+import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -41,6 +43,8 @@ import java.util.Map;
  * 队首已报名时删除脏候补行并取下一位；{@link #cancelRegistration(Long, Long)} 补位前删除取消者自己的脏候补行。
  * 退出候补与截止清空（2-4）：{@link #leaveWaitlist(Long, Long)} 锁行、校验窗口、删该学生候补行并写 leave 审计，
  * 不产生空位、不触发补位；{@link #clearExpiredWaitlist(Long)} 逐场锁行，先删候补行、再逐行写「未入选」通知与 clear 审计。
+ * 名额转让：{@link #transferRegistration(Long, Long, String)} 锁行后校验窗口与受让人资格，删除转让人报名并写入
+ * 受让人 {@code source='transfer'} 报名，不触发补位，双方通知 + transfer 审计同事务。
  * 规则 2：写操作在 {@code @Transactional} 内完成；规则 19：时间经 {@link Clock}，禁止直接 now()。
  */
 @Service
@@ -61,6 +65,9 @@ public class LectureService {
     private static final String ACTION_PUBLISH = "publish";
     private static final String ACTION_REGISTER = "register";
     private static final String ACTION_RESIZE = "resize";
+    private static final String ACTION_TRANSFER = "transfer";
+    private static final String SOURCE_TRANSFER = "transfer";
+    private static final String ROLE_STUDENT = "student";
     private static final String ACTOR_TYPE_USER = "user";
     private static final String ACTOR_TYPE_SYSTEM = "system";
 
@@ -68,17 +75,20 @@ public class LectureService {
     private final RegistrationMapper registrationMapper;
     private final WaitlistMapper waitlistMapper;
     private final NotificationMapper notificationMapper;
+    private final UserMapper userMapper;
     private final AuditLogMapper auditLogMapper;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
     public LectureService(LectureMapper lectureMapper, RegistrationMapper registrationMapper,
                           WaitlistMapper waitlistMapper, NotificationMapper notificationMapper,
-                          AuditLogMapper auditLogMapper, ObjectMapper objectMapper, Clock clock) {
+                          UserMapper userMapper, AuditLogMapper auditLogMapper,
+                          ObjectMapper objectMapper, Clock clock) {
         this.lectureMapper = lectureMapper;
         this.registrationMapper = registrationMapper;
         this.waitlistMapper = waitlistMapper;
         this.notificationMapper = notificationMapper;
+        this.userMapper = userMapper;
         this.auditLogMapper = auditLogMapper;
         this.objectMapper = objectMapper;
         this.clock = clock;
@@ -270,6 +280,110 @@ public class LectureService {
         auditLogMapper.insert(cancelAudit);
 
         promoteOne(lecture, now);
+    }
+
+    /**
+     * 报名名额转让：已报名的学生把名额转给另一名同学。
+     * 写事务第一步锁 {@code lecture} 行（规则 3/17），锁后校验窗口、转让人报名、受让人资格。
+     * 报名截止后（{@code now ≥ reg_deadline}）与报名开始前一律 409 {@code REG_WINDOW_CLOSED}；
+     * 转让人未报名 404 {@code NOT_FOUND}；受让人不存在/非学生 404 {@code TARGET_NOT_FOUND}；
+     * 转给自己 422 {@code INVALID_TRANSFER_TARGET}；受让人已报名 409 {@code TARGET_ALREADY_REGISTERED}；
+     * 受让人已在本场候补队列 409 {@code TARGET_WAITLISTED}。
+     * <p>转让不产生空位：删除转让人报名行后直接为受让人写一条 {@code source='transfer'} 报名行
+     * （{@code registered_at = first_entered_at = now}），不调用 {@link #promoteOne(Lecture, Instant)}，候补队列不变。
+     * 双方各写一条站内通知；审计 {@code action='transfer'}、{@code before}=转让人报名快照、
+     * {@code after}=受让人报名快照 + 转让人身份，全部与业务写入同事务（规则 10/ADR-009）。
+     */
+    @Transactional
+    public void transferRegistration(Long lectureId, Long fromStudentId, String targetUsername) {
+        // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行。
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+        if (lecture == null) {
+            throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
+        }
+
+        Instant now = clock.instant();
+
+        // 转让窗口与报名一致：reg_open_at ≤ now < reg_deadline；截止后禁止转让。
+        if (lecture.getRegOpenAt() != null && now.isBefore(lecture.getRegOpenAt())) {
+            throw new BizException("REG_WINDOW_CLOSED", "报名尚未开始，无法转让名额", HttpStatus.CONFLICT);
+        }
+        if (!now.isBefore(lecture.getRegDeadline())) {
+            throw new BizException("REG_WINDOW_CLOSED", "报名已截止，无法转让名额", HttpStatus.CONFLICT);
+        }
+
+        Registration transferOut = registrationMapper.findByLectureAndStudent(lectureId, fromStudentId);
+        if (transferOut == null) {
+            throw new BizException("NOT_FOUND", "未报名该讲座", HttpStatus.NOT_FOUND);
+        }
+
+        String username = targetUsername == null ? "" : targetUsername.trim();
+        if (username.isEmpty()) {
+            throw new BizException("VALIDATION_ERROR", "请输入受让同学学号", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+
+        User target = userMapper.findByUsername(username);
+        if (target == null || !ROLE_STUDENT.equals(target.getRole())) {
+            throw new BizException("TARGET_NOT_FOUND", "受让同学不存在", HttpStatus.NOT_FOUND);
+        }
+        if (target.getId().equals(fromStudentId)) {
+            throw new BizException("INVALID_TRANSFER_TARGET", "不能将名额转让给自己", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        if (registrationMapper.countByLectureAndStudent(lectureId, target.getId()) > 0) {
+            throw new BizException("TARGET_ALREADY_REGISTERED", "该同学已报名本讲座", HttpStatus.CONFLICT);
+        }
+        if (waitlistMapper.countByLectureAndStudent(lectureId, target.getId()) > 0) {
+            throw new BizException("TARGET_WAITLISTED", "该同学已在本场候补队列中", HttpStatus.CONFLICT);
+        }
+
+        if (registrationMapper.deleteByLectureAndStudent(lectureId, fromStudentId) == 0) {
+            throw new BizException("NOT_FOUND", "未报名该讲座", HttpStatus.NOT_FOUND);
+        }
+
+        Registration transferIn = new Registration();
+        transferIn.setLectureId(lectureId);
+        transferIn.setStudentId(target.getId());
+        transferIn.setSource(SOURCE_TRANSFER);
+        transferIn.setRegisteredAt(now);
+        transferIn.setFirstEnteredAt(now);
+        try {
+            registrationMapper.insert(transferIn);
+        } catch (DuplicateKeyException e) {
+            throw new BizException("TARGET_ALREADY_REGISTERED", "该同学已报名本讲座", HttpStatus.CONFLICT);
+        }
+
+        User sender = userMapper.findById(fromStudentId);
+
+        Notification senderNotification = new Notification();
+        senderNotification.setUserId(fromStudentId);
+        senderNotification.setText("您已将《" + lecture.getTitle() + "》的报名名额转让给 "
+                + target.getName() + "（" + target.getUsername() + "）");
+        senderNotification.setIsRead(false);
+        senderNotification.setCreatedAt(now);
+        notificationMapper.insert(senderNotification);
+
+        Notification targetNotification = new Notification();
+        targetNotification.setUserId(target.getId());
+        targetNotification.setText("您已接收 " + sender.getName() + "（" + sender.getUsername()
+                + "）转让的《" + lecture.getTitle() + "》报名名额，报名成功");
+        targetNotification.setIsRead(false);
+        targetNotification.setCreatedAt(now);
+        notificationMapper.insert(targetNotification);
+
+        Map<String, Object> after = registrationSnapshot(transferIn);
+        after.put("fromStudentId", fromStudentId);
+        after.put("fromStudentUsername", sender.getUsername());
+        after.put("fromStudentName", sender.getName());
+
+        AuditLog transferAudit = new AuditLog();
+        transferAudit.setActorId(fromStudentId);
+        transferAudit.setActorType(ACTOR_TYPE_USER);
+        transferAudit.setLectureId(lectureId);
+        transferAudit.setAction(ACTION_TRANSFER);
+        transferAudit.setBefore(toJson(registrationSnapshot(transferOut)));
+        transferAudit.setAfter(toJson(after));
+        transferAudit.setCreatedAt(now);
+        auditLogMapper.insert(transferAudit);
     }
 
     /**

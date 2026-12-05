@@ -9,6 +9,13 @@
         WHERE username = #{username}
     </select>
 
+    <!-- 名额转让：按 id 查用户，补转让人姓名/学号 -->
+    <select id="findById" resultType="com.lecturewaitlist.domain.User">
+        SELECT id, username, password_hash, name, role
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
     <!-- 2-5 候补顺序审计：按 id 批量补学号/姓名；空集合返回空列表，避免非法 IN () -->
     <select id="findByIds" resultType="com.lecturewaitlist.domain.User">
         SELECT id, username, password_hash, name, role
