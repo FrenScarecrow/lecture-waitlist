@@ -53,4 +53,46 @@
 
 ## 三、项目整体度量
 
-（待补：各故事会话轮数、评审通过率汇总、违反规则统计）
+### 3.1 交付规模
+
+15 个故事（12 业务 + 3 支撑）全部完成；后端 50 个 Java 源文件、41 个测试类、298 个测试方法；前端 3 个视图；仓库共 85 次提交，其中 `sprint-status.yaml` 单独提交 45 次，构成过程证据。
+
+### 3.2 NFR 与测试证据的对应
+
+| NFR | 指标 | 证据 |
+| --- | --- | --- |
+| NFR-1 并发正确性 | 并发争抢最后一个名额时只有一人成功；有效报名数不超过容量 | `RegistrationConcurrencyTest#hundredThreadsCompeteForLastSeatOnlyOneWins`（百线程抢一个名额）；`CancelPromotionConcurrencyTest#twoConcurrentTriggersForSameSlotPromoteExactlyOnce`（同一空位并发触发只补一次）；`CapacityAdjustmentConcurrencyTest#twoConcurrentExpansionsPromoteOnlyOnce`（并发扩容不超补） |
+| NFR-2 补位正确性 | 按候补顺序补位、同一空位只补一人、重复触发不二次补位、可审计还原 | `PromotionIdempotencyServiceTest#duplicateTriggerOfSameSlotPromotesOnlyOnce`、`#orphanHeadIsDeletedAndNextCandidatePromoted`；`PromotionAtomicConsumeTest#atomicConsumeZeroRowsDoesNotInsertPromotedRegistration`；`CancelPromotionServiceTest#promoteOrdersBySortTsWithinCohort`、`#promoteBreaksSortTsTiesById`；`WaitlistAuditRoundTripTest#promoteWrittenBeforeJsonRemovesPromotedWaitlistRow`、`#resizeShrinkWrittenMovedJsonRoundTripsThroughReplay` |
+| NFR-3 补位时延 | 取消事务提交即完成补位，不依赖后台任务 | `CancelPromotionServiceTest#cancelWithWaitlistPromotesHeadAndWritesNotificationAndAudit`：一次取消调用内同时断言报名行变更、通知与审计写入，补位与取消在同一事务内完成 |
+| NFR-4 部署与环境 | 单机部署、零外部依赖、一条命令启动 | `SchedulingWiringTest#productionContextRegistersWaitlistClearTask`：定时任务随应用上下文自动注册，证明单进程内自带清空能力；另有 `ScaffoldSmokeTest` 校验统一 envelope 与 seed 账号；运行路径由 README 的构建与启动步骤覆盖 |
+
+### 3.3 过程数据
+
+规划产物（简报、PRD、架构、20 条规则、史诗拆分）集中在第 1 周完成，此后每条故事的增量输入只有故事卡与既有文档。评审在每个故事内闭环：首轮均未一次通过，逐条处置记录在各 spec 的 Review Triage Log 中，判定标准为「是否影响可验收性、是否可运行时触发」，不满足其一即判误报或范围外。
+
+决策日志共 16 条，其中否决 8 条、实质修改 7 条、选题 1 条，全部指向具体 FR/NFR/ADR。
+
+## 四、加分项：自定义规则检查工作流
+
+### 4.1 动机
+
+项目有 20 条 project-context 强制规则，每次代码评审都要让智能体重读规则再逐条对照。这一步重复性高、上下文开销大，且依赖智能体自觉，容易漏检——评审时仍会出现「代码看着没问题、但某条规则其实没被满足」的情况，需要人工补查。
+
+### 4.2 实现
+
+用 bmb 模块的 `bmad-workflow-builder` 构建 `rule-compliance-check` 工作流，产物为单个 `SKILL.md`（73 行、1600 tokens，无外部脚本），位于 `.trae/skills/rule-compliance-check/`。触发词为「检查规则符合性」，输入为一段 diff 或文件路径，输出固定四列表格（规则｜判定｜证据｜说明）加汇总行。判定只有「违反 / 符合 / 不适用」三值，证据必须落到 `文件:行`，且不修改代码、不给修复建议。
+
+筛选逻辑经过一次修正：初版按「文件类型是否出现」决定跳过，试跑时漏判了规则 14（新增端点）与规则 19（新增测试），改为按「行为是否出现」筛选——新增端点必判规则 14、新增测试必判 19、改前端必判 15、出现写行为必判 6/9/18。
+
+### 4.3 实际效果
+
+对 3-1 提交（`249b940`）运行，17 条规则入表、3 条跳过，报出 2 条违反：
+
+- 规则 19（测试数据库）：判定成立。项目实际使用 H2 内存库与手写 schema，未按规则使用 Testcontainers 或本地独立测试库，与 `deferred-work.md` 中已记录的缺口一致，说明工具判定与人工记录可对齐。该偏离的取舍记录为 D-016。
+- 规则 8（错误码）：判定不成立。缩容插入候补行时虽未捕获 `DuplicateKeyException`，但全局处理器将其映射为 409 `DUPLICATE_KEY` 而非 500，未触犯规则 8 的核心禁令；且该路径在报名与候补互斥不变量下不可达。
+
+即：对已知存在一处偏离的提交，工作流检出 1 条真、1 条假，无误报新问题、无漏报已知问题。
+
+### 4.4 能力边界
+
+工作流只对照规则原文与 diff，不做业务不变量推理，因此会把「代码不可达但字面违规」的路径报出来（规则 8 那一条即属此类）；也无法发现测试覆盖不足、事务回滚缺失这类不体现在 diff 形态上的问题。它替代的是评审中「逐条核对规则」这个机械环节，不替代设计判断。
