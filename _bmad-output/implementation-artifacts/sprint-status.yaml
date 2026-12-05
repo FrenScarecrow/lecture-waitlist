@@ -50,7 +50,7 @@
 # 故事源文件：_bmad-output/planning-artifacts/epics/epics-lecture-waitlist-2026-11-24/stories/
 
 generated: 11-29-2026 16:43
-last_updated: 12-05-2026 13:31
+last_updated: 12-05-2026 13:36
 project: lecture-waitlist
 project_key: NOKEY
 tracking_system: file-system
@@ -78,8 +78,8 @@ development_status:
   2-5-waitlist-order-audit: done
   epic-2-retrospective: optional
 
-  epic-3: in-progress
-  3-1-capacity-adjustment: review
+  epic-3: done
+  3-1-capacity-adjustment: done
   3-2-export-csv: done
   3-3-audit-log: done
   epic-3-retrospective: optional
