@@ -39,6 +39,7 @@ import java.util.Set;
 public class WaitlistAuditService {
 
     private static final String ACTION_JOIN = "join";
+    private static final String ACTION_RESIZE = "resize";
     private static final Set<String> REMOVAL_ACTIONS = Set.of("leave", "clear", "promote");
 
     /** 与 {@code ROW_NUMBER() ORDER BY CASE cohort WHEN 'front' THEN 0 ELSE 1 END, sort_ts, id} 同口径。 */
@@ -83,6 +84,8 @@ public class WaitlistAuditService {
                 if (row != null) {
                     queue.put(row.id(), row);
                 }
+            } else if (ACTION_RESIZE.equals(event.getAction())) {
+                addResizedRows(event, queue);
             } else if (REMOVAL_ACTIONS.contains(event.getAction())) {
                 Long removedId = rowId(event.getBefore());
                 if (removedId != null) {
@@ -155,6 +158,38 @@ public class WaitlistAuditService {
             joinedAt = event.getCreatedAt();
         }
         return new ReplayRow(id, studentId, cohort, sortTs, joinedAt);
+    }
+
+    /**
+     * 3-1 缩容回放：{@code resize} 事件 {@code after.moved} 数组即被移入候补队列的行，
+     * 按 {@code waitlistEntryId} 作为生命周期键放入队列（与 {@code join} 同口径）；
+     * 坏 JSON / 缺行 id 的条目忽略，不影响其余事件回放。
+     */
+    private void addResizedRows(AuditLog event, Map<Long, ReplayRow> queue) {
+        JsonNode after = readObject(event.getAfter());
+        if (after == null) {
+            return;
+        }
+        JsonNode moved = after.get("moved");
+        if (moved == null || !moved.isArray()) {
+            return;
+        }
+        for (JsonNode item : moved) {
+            if (item == null || !item.isObject()) {
+                continue;
+            }
+            Long id = longField(item, "waitlistEntryId");
+            if (id == null) {
+                continue;
+            }
+            String cohort = textField(item, "cohort");
+            queue.put(id, new ReplayRow(
+                    id,
+                    longField(item, "studentId"),
+                    cohort == null ? "front" : cohort,
+                    instantField(item, "sortTs"),
+                    instantField(item, "joinedAt")));
+        }
     }
 
     private Long rowId(String snapshot) {

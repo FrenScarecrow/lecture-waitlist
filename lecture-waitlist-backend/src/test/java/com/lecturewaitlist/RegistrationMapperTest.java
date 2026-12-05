@@ -121,6 +121,20 @@ class RegistrationMapperTest {
                 rows.stream().map(Registration::getStudentId).toList());
     }
 
+    @Test
+    void findLatestByLectureBreaksRegisteredAtTiesByIdDesc() {
+        Instant same = Instant.parse("2026-12-01T08:00:00Z");
+        insertRegistrationAt(1L, 101L, same);
+        insertRegistrationAt(1L, 102L, same);
+
+        // registered_at 相同：后插入（id 更大）者先返回。
+        List<Registration> latestOne = registrationMapper.findLatestByLecture(1L, 1);
+        assertEquals(List.of(102L), latestOne.stream().map(Registration::getStudentId).toList());
+
+        List<Registration> latestBoth = registrationMapper.findLatestByLecture(1L, 2);
+        assertEquals(List.of(102L, 101L), latestBoth.stream().map(Registration::getStudentId).toList());
+    }
+
     private void insertRegistration(Long lectureId, Long studentId) {
         Registration registration = registration(lectureId, studentId, "direct",
                 Instant.parse("2026-12-01T08:00:00Z"), Instant.parse("2026-12-01T08:00:00Z"));

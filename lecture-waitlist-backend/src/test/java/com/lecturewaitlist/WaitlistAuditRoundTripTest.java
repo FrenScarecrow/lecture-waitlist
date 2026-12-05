@@ -115,6 +115,42 @@ class WaitlistAuditRoundTripTest {
                 "WHERE `lecture_id` = ? AND `action` = 'clear'", lectureId));
     }
 
+    @Test
+    void resizeShrinkWrittenMovedJsonRoundTripsThroughReplay() {
+        Long lectureId = createFullLecture(NOW.plus(Duration.ofHours(1)));
+        // 容量提到 2 并插入后报名者，为缩容制造 1 名超员。
+        jdbcTemplate.update("UPDATE `lecture` SET `capacity` = 2 WHERE `id` = ?", lectureId);
+        String later = UTC_TEXT.format(NOW.plusSeconds(60));
+        jdbcTemplate.update("INSERT INTO `registration` " +
+                        "(`lecture_id`, `student_id`, `source`, `registered_at`, `first_entered_at`) " +
+                        "VALUES (?, ?, 'direct', ?, ?)",
+                lectureId, 2L, later, later);
+
+        // 真实缩容 2→1：后报名者被移入 front 候补并写 resize 审计。
+        lectureService.resizeCapacity(1L, lectureId, 1);
+
+        Long realWaitlistId = jdbcTemplate.queryForObject(
+                "SELECT `id` FROM `waitlist_entry` WHERE `lecture_id` = ? AND `student_id` = 2",
+                Long.class, lectureId);
+        String resizeAfter = jdbcTemplate.queryForObject(
+                "SELECT `after` FROM `audit_log` WHERE `lecture_id` = ? AND `action` = 'resize'",
+                String.class, lectureId);
+        assertTrue(resizeAfter.contains("\"waitlistEntryId\":" + realWaitlistId),
+                "moved.waitlistEntryId 必须是真实候补行 id");
+
+        // 真实审计回放：移入行以同一行 id 出现在 front 队列。
+        List<WaitlistOrderEntry> entries = waitlistAuditService.reconstruct(lectureId, null).entries();
+        assertEquals(1, entries.size());
+        assertEquals(2L, entries.get(0).studentId());
+        assertEquals("front", entries.get(0).cohort());
+
+        // 再真实扩容 1→2 触发补位：promote 审计 before.id 与该 moved 行 id 配对，回放队列移除。
+        lectureService.resizeCapacity(1L, lectureId, 2);
+        assertTrue(waitlistAuditService.reconstruct(lectureId, null).entries().isEmpty());
+        assertEquals(1, count("SELECT COUNT(*) FROM `audit_log` " +
+                "WHERE `lecture_id` = ? AND `action` = 'promote'", lectureId));
+    }
+
     private Long createFullLecture(Instant regDeadline) {
         Lecture lecture = new Lecture();
         lecture.setTitle("满员讲座");

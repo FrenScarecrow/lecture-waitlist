@@ -42,4 +42,15 @@ public interface RegistrationMapper {
      * 学号/姓名由 {@code user} 表补齐；纯只读，不加锁、不开事务（规则 2）。
      */
     List<Registration> findByLectureOrdered(@Param("lectureId") Long lectureId);
+
+    /**
+     * 3-1 缩容：按「后报名者先移出」取最近报名的超员行（{@code registered_at DESC, id DESC}）。
+     * 仅在事务已持有 {@code lecture} 行锁时调用；{@code limit} = 超出当前容量的报名人数。
+     */
+    List<Registration> findLatestByLecture(@Param("lectureId") Long lectureId, @Param("limit") int limit);
+
+    /**
+     * 3-1 缩容：硬删除指定报名行（ADR-004），返回影响行数（1 才允许插入对应 {@code front} 候补行）。
+     */
+    int deleteByIdAndLecture(@Param("id") Long id, @Param("lectureId") Long lectureId);
 }

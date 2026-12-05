@@ -23,6 +23,11 @@ public interface WaitlistMapper {
     int countByLectureAndStudent(@Param("lectureId") Long lectureId, @Param("studentId") Long studentId);
 
     /**
+     * 3-1 容量调整：锁内派生该讲座当前候补数（规则 6，不落冗余计数列），用于审计快照与响应。
+     */
+    int countByLecture(@Param("lectureId") Long lectureId);
+
+    /**
      * 读该学生某场讲座的候补行（2-4 退出候补：硬删除前取整行快照写入 {@code audit_log.before}）。
      * 无该行时返回 {@code null}。
      */

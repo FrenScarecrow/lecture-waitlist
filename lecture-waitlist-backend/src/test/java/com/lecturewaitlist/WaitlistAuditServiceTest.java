@@ -287,6 +287,33 @@ class WaitlistAuditServiceTest {
         assertNull(entries.get(0).name());
     }
 
+    @Test
+    void resizeMovedRowsEnterFrontQueueAndPairWithLaterPromote() {
+        Long lectureId = createLecture();
+        insertUser(101L, "20260101", "学生一");
+        insertUser(102L, "20260102", "学生二");
+        insertJoin(lectureId, 1001L, 101L, "normal", T1, T1);
+
+        // 3-1 缩容：102 的报名行被移入 front 候补（waitlistEntryId=2001，sort_ts=first_entered_at）。
+        Instant movedAt = T3.plusSeconds(5);
+        String resizeAfter = "{\"capacity\":1,\"registeredCount\":2,\"waitlistedCount\":1,\"promotedCount\":0,"
+                + "\"moved\":[{\"studentId\":102,\"registrationId\":555,\"waitlistEntryId\":2001,"
+                + "\"sortTs\":\"" + T2 + "\",\"joinedAt\":\"" + movedAt + "\"}]}";
+        insertAudit(lectureId, 1L, "user", "resize", null, null, null, null, resizeAfter, movedAt);
+
+        // 移入者排在现有 normal 之前（front），内部按 first_entered_at 排序。
+        List<WaitlistOrderEntry> entries = waitlistAuditService.reconstruct(lectureId, null).entries();
+        assertEquals(List.of(
+                new WaitlistOrderEntry(1, 102L, "20260102", "学生二", "front", T2, movedAt),
+                new WaitlistOrderEntry(2, 101L, "20260101", "学生一", "normal", T1, T1)
+        ), entries);
+
+        // 后续该 front 行被补位消费：promote 的 before 行 id 与 relocated waitlistEntryId 配对。
+        insertRemoval(lectureId, "promote", 2001L, movedAt.plusSeconds(10));
+        assertEquals(List.of(101L), waitlistAuditService.reconstruct(lectureId, null).entries()
+                .stream().map(WaitlistOrderEntry::studentId).toList());
+    }
+
     private Long createLecture() {
         Lecture lecture = new Lecture();
         lecture.setTitle("讲座");

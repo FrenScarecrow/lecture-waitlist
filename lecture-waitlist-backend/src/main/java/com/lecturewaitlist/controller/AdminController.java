@@ -4,6 +4,7 @@ import com.lecturewaitlist.common.ApiResponse;
 import com.lecturewaitlist.common.BizException;
 import com.lecturewaitlist.domain.AuditLogPage;
 import com.lecturewaitlist.domain.Lecture;
+import com.lecturewaitlist.domain.ResizeCapacityResult;
 import com.lecturewaitlist.domain.WaitlistOrderView;
 import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
@@ -18,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,6 +33,7 @@ import java.util.Map;
  * 管理端接口（规则 14：/api/admin/** 由 SecurityConfig hasRole(admin) 门禁）。
  * 0-2：GET /health 演示 403 门禁；1-1：POST /lectures 发布讲座；
  * 2-5：GET /lectures/{id}/waitlist-audit?at= 只读回放候补顺序审计；
+ * 3-1：PUT /lectures/{id}/capacity 调整容量（扩容按候补顺序补位、缩容移入 front 候补）；
  * 3-2：GET /lectures/{id}/registrations.csv 导出报名名单；
  * 3-3：GET /audit-logs 只读查看关键操作日志（游标分页）。
  */
@@ -64,6 +67,18 @@ public class AdminController {
     public ApiResponse<Lecture> createLecture(@Valid @RequestBody CreateLectureRequest request,
                                              Authentication authentication) {
         return ApiResponse.ok(lectureService.create(principalId(authentication), request));
+    }
+
+    /**
+     * 3-1 容量调整：{@code capacity} 缺失 / 非整数 / 小于 1 由 Bean Validation 映射为 422；
+     * 窗口外 409 {@code CAPACITY_WINDOW_CLOSED}、讲座不存在 404 {@code NOT_FOUND}。
+     */
+    @PutMapping("/lectures/{id}/capacity")
+    public ApiResponse<ResizeCapacityResult> resizeCapacity(@PathVariable("id") Long id,
+                                                           @Valid @RequestBody ResizeCapacityRequest request,
+                                                           Authentication authentication) {
+        return ApiResponse.ok(
+                lectureService.resizeCapacity(principalId(authentication), id, request.capacity()));
     }
 
     /**

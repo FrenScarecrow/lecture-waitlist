@@ -55,6 +55,13 @@
         FOR UPDATE
     </select>
 
+    <!-- 3-1 容量调整：事务已持有 lecture 行锁，仅更新容量 -->
+    <update id="updateCapacity">
+        UPDATE `lecture`
+        SET `capacity` = #{capacity}
+        WHERE `id` = #{id}
+    </update>
+
     <!-- 2-5 候补顺序审计：只读查讲座（不加锁），确认存在后再回放 audit_log -->
     <select id="findById" resultType="com.lecturewaitlist.domain.Lecture">
         SELECT *

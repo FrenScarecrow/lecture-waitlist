@@ -73,6 +73,23 @@
         ORDER BY l.start_at, l.id
     </select>
 
+    <!-- 3-1 缩容：后报名者先移出（registered_at 倒序，id 兜底同一时间戳），最多 limit 行 -->
+    <select id="findLatestByLecture" resultType="com.lecturewaitlist.domain.Registration">
+        SELECT *
+        FROM `registration`
+        WHERE `lecture_id` = #{lectureId}
+        ORDER BY `registered_at` DESC, `id` DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 3-1 缩容：按行 id + 讲座 id 硬删除，影响行数为 1 才插入对应候补行 -->
+    <delete id="deleteByIdAndLecture">
+        DELETE
+        FROM `registration`
+        WHERE `id` = #{id}
+          AND `lecture_id` = #{lectureId}
+    </delete>
+
     <!-- 3-2 报名名单导出：报名时间升序，id 兜底同一时间戳 -->
     <select id="findByLectureOrdered" resultType="com.lecturewaitlist.domain.Registration">
         SELECT *

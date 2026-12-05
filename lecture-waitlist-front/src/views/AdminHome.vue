@@ -75,6 +75,60 @@
           </el-form>
         </el-tab-pane>
 
+        <el-tab-pane label="容量调整" name="resize">
+          <p class="welcome">CAPACITY</p>
+          <h2 class="publish-title">容量调整</h2>
+          <p class="publish-subtitle">调整讲座容量：扩容按候补顺序自动补位；缩容把后报名者转入候补队首。</p>
+
+          <el-form label-position="top" class="publish-form">
+            <div class="form-row">
+              <el-form-item label="讲座 id" required class="form-col">
+                <el-input-number
+                  v-model="resizeLectureId"
+                  :min="1"
+                  :step="1"
+                  :step-strictly="true"
+                  class="resize-id-input"
+                />
+              </el-form-item>
+
+              <el-form-item label="新容量" required class="form-col">
+                <el-input-number
+                  v-model="resizeCapacity"
+                  :min="1"
+                  :step="1"
+                  :step-strictly="true"
+                  class="resize-capacity-input"
+                />
+              </el-form-item>
+            </div>
+
+            <div class="publish-error" role="alert">{{ resizeError }}</div>
+
+            <el-button
+              type="primary"
+              size="large"
+              :loading="resizeLoading"
+              class="publish-submit"
+              @click="onResize"
+            >
+              {{ resizeLoading ? '调整中…' : '调整容量' }}
+            </el-button>
+          </el-form>
+
+          <div v-if="resizeResult" class="resize-result" role="status" aria-live="polite">
+            <div class="resize-result-line">
+              容量 {{ resizeResult.previousCapacity }} → {{ resizeResult.capacity }}
+            </div>
+            <div class="resize-result-line">
+              报名 {{ resizeResult.registeredCount }} 人，候补 {{ resizeResult.waitlistedCount }} 人
+            </div>
+            <div class="resize-result-line">
+              本次补位 {{ resizeResult.promotedCount }} 人，转入候补 {{ resizeResult.movedCount }} 人
+            </div>
+          </div>
+        </el-tab-pane>
+
         <el-tab-pane label="候补顺序审计" name="audit">
           <p class="welcome">AUDIT</p>
           <h2 class="publish-title">候补顺序审计</h2>
@@ -327,6 +381,22 @@ const auditResult = ref<WaitlistOrderView | null>(null)
 const auditError = ref('')
 const auditLoading = ref(false)
 
+interface ResizeCapacityResult {
+  lectureId: number
+  previousCapacity: number
+  capacity: number
+  registeredCount: number
+  waitlistedCount: number
+  promotedCount: number
+  movedCount: number
+}
+
+const resizeLectureId = ref<number>()
+const resizeCapacity = ref<number>()
+const resizeResult = ref<ResizeCapacityResult | null>(null)
+const resizeError = ref('')
+const resizeLoading = ref(false)
+
 const exportLectureId = ref<number>()
 const exportError = ref('')
 const exportLoading = ref(false)
@@ -353,10 +423,11 @@ interface AuditLogPage {
   nextCursor: number | null
 }
 
-const LOG_ACTIONS = ['publish', 'register', 'join', 'cancel', 'promote', 'leave', 'clear'] as const
+const LOG_ACTIONS = ['publish', 'resize', 'register', 'join', 'cancel', 'promote', 'leave', 'clear'] as const
 
 const ACTION_LABELS: Record<string, string> = {
   publish: '发布讲座(publish)',
+  resize: '调整容量(resize)',
   register: '报名(register)',
   join: '加入候补(join)',
   cancel: '取消报名(cancel)',
@@ -392,6 +463,11 @@ watch([logLectureId, logAction], () => {
 // 讲座 id 或时点改动后清空旧结果，避免把上一次查询的数据误读为当前条件的结果。
 watch([auditLectureId, auditAt], () => {
   auditResult.value = null
+})
+
+watch([resizeLectureId, resizeCapacity], () => {
+  resizeResult.value = null
+  resizeError.value = ''
 })
 
 function pad(n: number): string {
@@ -597,6 +673,36 @@ async function onAuditQuery() {
   }
 }
 
+// 3-1：容量调整走 JSON envelope；扩容自动补位、缩容把后报名者转入候补队首。
+async function onResize() {
+  resizeError.value = ''
+  const id = resizeLectureId.value
+  if (id == null || !Number.isInteger(id) || id < 1) {
+    resizeError.value = '请输入有效的讲座 id'
+    return
+  }
+  const capacity = resizeCapacity.value
+  if (capacity == null || !Number.isInteger(capacity) || capacity < 1) {
+    resizeError.value = '请输入有效的新容量（≥1 的整数）'
+    return
+  }
+
+  resizeLoading.value = true
+  try {
+    const body = await request<ResizeCapacityResult>(`/api/admin/lectures/${id}/capacity`, {
+      method: 'PUT',
+      body: JSON.stringify({ capacity })
+    })
+    resizeResult.value = body.data
+    ElMessage.success('容量调整成功')
+  } catch (e) {
+    resizeResult.value = null
+    resizeError.value = e instanceof ApiError ? e.message : '调整失败，请稍后重试'
+  } finally {
+    resizeLoading.value = false
+  }
+}
+
 // 3-2：CSV 是附件下载，不走 JSON envelope，故用原生 fetch 取 blob；失败响应仍解析 envelope 文案。
 async function onExport() {
   exportError.value = ''
@@ -709,6 +815,25 @@ async function onExport() {
 
 .export-id-input {
   width: 160px;
+}
+
+.resize-id-input {
+  width: 160px;
+}
+
+.resize-capacity-input {
+  width: 160px;
+}
+
+.resize-result {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.8;
 }
 
 .audit-table {

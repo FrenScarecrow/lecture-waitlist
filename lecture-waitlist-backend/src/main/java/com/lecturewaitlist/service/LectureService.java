@@ -7,6 +7,7 @@ import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
 import com.lecturewaitlist.domain.Notification;
 import com.lecturewaitlist.domain.Registration;
+import com.lecturewaitlist.domain.ResizeCapacityResult;
 import com.lecturewaitlist.domain.WaitlistEntry;
 import com.lecturewaitlist.mapper.AuditLogMapper;
 import com.lecturewaitlist.mapper.LectureMapper;
@@ -22,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,9 +48,11 @@ public class LectureService {
 
     private static final Duration REG_DEADLINE_BEFORE_START = Duration.ofMinutes(30);
     private static final Duration MIN_REG_WINDOW = Duration.ofMinutes(30);
+    private static final Duration CAPACITY_WINDOW_BEFORE_START = Duration.ofMinutes(60);
     private static final String STATUS_PUBLISHED = "已发布";
     private static final String STATUS_STARTED = "已开始";
     private static final String SOURCE_PROMOTED = "promoted";
+    private static final String COHORT_FRONT = "front";
     private static final String ACTION_CANCEL = "cancel";
     private static final String ACTION_PROMOTE = "promote";
     private static final String ACTION_LEAVE = "leave";
@@ -56,6 +60,7 @@ public class LectureService {
     private static final String ACTION_JOIN = "join";
     private static final String ACTION_PUBLISH = "publish";
     private static final String ACTION_REGISTER = "register";
+    private static final String ACTION_RESIZE = "resize";
     private static final String ACTOR_TYPE_USER = "user";
     private static final String ACTOR_TYPE_SYSTEM = "system";
 
@@ -265,6 +270,121 @@ public class LectureService {
         auditLogMapper.insert(cancelAudit);
 
         promoteOne(lecture, now);
+    }
+
+    /**
+     * 调整容量（3-1，FR-12）。写事务第一步锁 {@code lecture} 行（规则 3/17），锁后才读计数、改容量、补位/移入。
+     * 窗口 {@code [created_at, start_at − 60min]}：{@code now > start_at − 60min} 一律 409 {@code CAPACITY_WINDOW_CLOSED}；
+     * 讲座不存在 → 404 {@code NOT_FOUND}；容量不变 → 200 no-op（不改库、不补位、不写审计）。
+     * <p>扩容：先 {@code UPDATE lecture.capacity} 并同步内存对象，再循环唯一补位入口 {@link #promoteOne(Lecture, Instant)}
+     * 直至无空位或无候补（规则 5，禁止另写补位逻辑）。
+     * <p>缩容：仅当 {@code newCapacity < 当前报名数} 时，按 {@code registered_at DESC, id DESC} 取超员行，
+     * 删除报名行并插入 {@code cohort='front'}、{@code sort_ts=first_entered_at}、{@code joined_at=now} 的候补行
+     * （ADR-007/规则 13），不触发补位；每个移出者同事务写「转入候补队列」通知。
+     * <p>{@code resize} 审计与业务同事务（规则 10）：{@code actor_type='user'}、{@code actor_id=管理员}，
+     * {@code before/after} 含容量与报名/候补计数，{@code after.moved} 供 2-5 回放配对。
+     */
+    @Transactional
+    public ResizeCapacityResult resizeCapacity(Long actorId, Long lectureId, int newCapacity) {
+        // 规则 3/17：写事务第一条 SQL 必须是 FOR UPDATE 锁 lecture 行，之后才允许 COUNT / 改容量。
+        Lecture lecture = lectureMapper.lockLectureById(lectureId);
+        if (lecture == null) {
+            throw new BizException("NOT_FOUND", "讲座不存在", HttpStatus.NOT_FOUND);
+        }
+
+        // 锁后取 now：窗口判定以实际持锁时刻为准（规则 7/19）。
+        Instant now = clock.instant();
+        if (now.isAfter(lecture.getStartAt().minus(CAPACITY_WINDOW_BEFORE_START))) {
+            throw new BizException("CAPACITY_WINDOW_CLOSED", "容量调整已截止（开始前 60 分钟）", HttpStatus.CONFLICT);
+        }
+
+        int previousCapacity = lecture.getCapacity();
+        int beforeRegistered = registrationMapper.countByLecture(lectureId);
+        int beforeWaitlisted = waitlistMapper.countByLecture(lectureId);
+
+        // 容量不变：no-op，不改库、不补位、不写审计（重复提交不产生噪音）。
+        if (newCapacity == previousCapacity) {
+            return new ResizeCapacityResult(lectureId, previousCapacity, previousCapacity,
+                    beforeRegistered, beforeWaitlisted, 0, 0);
+        }
+
+        lectureMapper.updateCapacity(lectureId, newCapacity);
+        lecture.setCapacity(newCapacity);
+
+        List<Map<String, Object>> moved = new ArrayList<>();
+        int promotedCount = 0;
+        if (newCapacity > previousCapacity) {
+            // 扩容：复用唯一补位入口，按候补队列顺序补到无空位或无候补为止。
+            while (promoteOne(lecture, now)) {
+                promotedCount++;
+            }
+        } else {
+            // 缩容：后报名者先移出，整体转入 front 队首，内部按 first_entered_at 排序（规则 13）。
+            int excess = beforeRegistered - newCapacity;
+            if (excess > 0) {
+                for (Registration registration : registrationMapper.findLatestByLecture(lectureId, excess)) {
+                    if (registrationMapper.deleteByIdAndLecture(registration.getId(), lectureId) != 1) {
+                        continue;
+                    }
+
+                    WaitlistEntry entry = new WaitlistEntry();
+                    entry.setLectureId(lectureId);
+                    entry.setStudentId(registration.getStudentId());
+                    entry.setCohort(COHORT_FRONT);
+                    entry.setSortTs(registration.getFirstEnteredAt());
+                    entry.setJoinedAt(now);
+                    waitlistMapper.insert(entry);
+
+                    Notification notification = new Notification();
+                    notification.setUserId(registration.getStudentId());
+                    notification.setText("讲座容量调整，您的报名已转入候补队列");
+                    notification.setIsRead(false);
+                    notification.setCreatedAt(now);
+                    notificationMapper.insert(notification);
+
+                    moved.add(movedSnapshot(registration, entry));
+                }
+            }
+        }
+
+        int afterRegistered = registrationMapper.countByLecture(lectureId);
+        int afterWaitlisted = waitlistMapper.countByLecture(lectureId);
+
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("capacity", previousCapacity);
+        before.put("registeredCount", beforeRegistered);
+        before.put("waitlistedCount", beforeWaitlisted);
+
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("capacity", newCapacity);
+        after.put("registeredCount", afterRegistered);
+        after.put("waitlistedCount", afterWaitlisted);
+        after.put("promotedCount", promotedCount);
+        after.put("moved", moved);
+
+        AuditLog resizeAudit = new AuditLog();
+        resizeAudit.setActorId(actorId);
+        resizeAudit.setActorType(ACTOR_TYPE_USER);
+        resizeAudit.setLectureId(lectureId);
+        resizeAudit.setAction(ACTION_RESIZE);
+        resizeAudit.setBefore(toJson(before));
+        resizeAudit.setAfter(toJson(after));
+        resizeAudit.setCreatedAt(now);
+        auditLogMapper.insert(resizeAudit);
+
+        return new ResizeCapacityResult(lectureId, previousCapacity, newCapacity,
+                afterRegistered, afterWaitlisted, promotedCount, moved.size());
+    }
+
+    private Map<String, Object> movedSnapshot(Registration registration, WaitlistEntry entry) {
+        // 3-1 缩容移入快照：waitlistEntryId 供 2-5 与后续 promote/leave/clear 事件配对（ADR-007）。
+        Map<String, Object> moved = new LinkedHashMap<>();
+        moved.put("studentId", registration.getStudentId());
+        moved.put("registrationId", registration.getId());
+        moved.put("waitlistEntryId", entry.getId());
+        moved.put("sortTs", entry.getSortTs() == null ? null : entry.getSortTs().toString());
+        moved.put("joinedAt", entry.getJoinedAt() == null ? null : entry.getJoinedAt().toString());
+        return moved;
     }
 
     /**

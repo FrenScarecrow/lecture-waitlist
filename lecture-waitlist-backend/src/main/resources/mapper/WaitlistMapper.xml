@@ -18,6 +18,13 @@
           AND `student_id` = #{studentId}
     </select>
 
+    <!-- 3-1 容量调整：锁内派生当前候补数 -->
+    <select id="countByLecture" resultType="int">
+        SELECT COUNT(*)
+        FROM `waitlist_entry`
+        WHERE `lecture_id` = #{lectureId}
+    </select>
+
     <!-- 2-4 退出候补：删除前取整行快照（audit_log.before） -->
     <select id="findByLectureAndStudent" resultType="com.lecturewaitlist.domain.WaitlistEntry">
         SELECT *

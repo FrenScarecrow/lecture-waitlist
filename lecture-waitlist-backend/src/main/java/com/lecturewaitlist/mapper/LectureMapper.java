@@ -31,6 +31,11 @@ public interface LectureMapper {
     Lecture lockLectureById(Long id);
 
     /**
+     * 3-1 容量调整：在已持有 {@code lecture} 行锁的事务内更新容量，返回影响行数（规则 3/6）。
+     */
+    int updateCapacity(@Param("id") Long id, @Param("capacity") int capacity);
+
+    /**
      * 2-5 只读查讲座（不加锁、不开事务）：候补顺序审计回放前确认讲座存在。
      * 返回 null 表示讲座不存在。
      */
