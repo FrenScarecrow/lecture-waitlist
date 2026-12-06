@@ -1,5 +1,35 @@
 # 讲座报名与候补系统（lecture-waitlist）
 
+## 评分导航（先看这里）
+
+评分材料按下面的位置组织，按维度可直接定位。目录约定沿用 BMAD 默认结构：规划产物在 `_bmad-output/planning-artifacts/`，实现规格与过程记录在 `_bmad-output/implementation-artifacts/`，其余汇总文件都在仓库根目录。
+
+| 评分维度（分值） | 材料位置 | 看什么 |
+| --- | --- | --- |
+| 人机决策日志（25） | 根目录 `decision-log.md` | 16 条决策，其中否决 8 条、实质修改 7 条；每条含触发、建议、判断与依据、结果、事后验证，依据指向具体 FR / NFR / ADR |
+| 规划产物的可追溯性（20） | 根目录 `traceability.md` | 14 条 FR 的 `FR → ADR → 故事 → spec → 测试` 索引；另含 FR-5、FR-12 的逐条验收标准映射，抽查任一条可在三十秒内走通 |
+| 实现与质量（20） | `lecture-waitlist-backend/`、`lecture-waitlist-front/`；本文档的「测试」「验收路径」两节 | 42 个测试类、275 个用例全绿；`retrospective.md §3.2` 是 NFR → 测试证据的对应表；每个故事的评审处置见 `spec-*.md` 的 Review Triage Log |
+| 工作拆分与敏捷执行（15） | `_bmad-output/planning-artifacts/epics/…/epics.md` 与 `stories/`；`_bmad-output/implementation-artifacts/sprint-status.yaml` | 4 个史诗、15 个故事（12 业务 + 3 支撑）；每条验收标准都能翻译成测试断言；冲刺状态单独提交 46 次 |
+| 两个必做实验（15） | 根目录 `experiment-a.md`、`experiment-a-y-review.md`；`retrospective.md §1、§2` | 实验 A 的设计与控制变量、两组评审原文（X 23 条、Y 18 条）、六条局限；实验 B 的豁免说明在复盘第二节 |
+| 演示与团队协作（5） | `git log`；终期演示录屏 | 提交记录与演示内容 |
+| 加分项（≤5） | `.trae/skills/rule-compliance-check/SKILL.md`；根目录 `rule-compliance-check-report.md`；`retrospective.md §4` | 用 bmb 模块自定义的规则检查工作流，以及对 4 个提交、50 条判定的复核结果 |
+
+必交产物的完整路径：
+
+| 产物 | 位置 |
+| --- | --- |
+| 产品简报 | `_bmad-output/planning-artifacts/briefs/brief-lecture-waitlist-2026-11-22/brief.md` |
+| PRD（FR-1～FR-14、4 条 NFR） | `_bmad-output/planning-artifacts/prds/prd-lecture-waitlist-2026-11-22/prd.md` |
+| 架构与 ADR（12 条，每条含被否决的备选方案） | `_bmad-output/planning-artifacts/architecture/architecture-lecture-waitlist-2026-11-22/architecture.md` |
+| 项目上下文（20 条实现规则） | 同目录 `project-context.md` |
+| 史诗与故事 | `_bmad-output/planning-artifacts/epics/epics-lecture-waitlist-2026-11-24/`（`epics.md` + `stories/`） |
+| 实现规格与评审台账（15 份） | `_bmad-output/implementation-artifacts/spec-*.md` |
+| 冲刺状态与已知偏离 | `_bmad-output/implementation-artifacts/sprint-status.yaml`、`deferred-work.md` |
+| 决策日志、复盘、追溯索引、实验证据、加分项报告 | 仓库根目录同名文件（`decision-log.md`、`retrospective.md`、`traceability.md`、`experiment-a.md`、`experiment-a-y-review.md`、`rule-compliance-check-report.md`） |
+| 实验 A 对照组代码 | 分支 `feature/registration-transfer`（提交 `85a1091`），按实验设计不合并进 `main` |
+
+## 项目简介
+
 基于 Vue 3 + Spring Boot 4 + MyBatis + MySQL 的讲座报名与候补系统。核心：并发正确性（不超卖、不双占）+ 候补状态机（按序、幂等、可审计）。
 
 ## 技术栈
