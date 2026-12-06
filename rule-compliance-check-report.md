@@ -75,7 +75,7 @@
 | 规则 | 判定 | 证据 | 说明 |
 | --- | --- | --- | --- |
 | 1 | 符合 | `StudentCenterController` → `StudentCenterService` → Mapper | 三层边界正确 |
-| 2 | 违反（成立） | `StudentCenterService.java:57` `@Transactional(readOnly = true)` | 规则 2 末条要求「只读请求不加事务」，此处 `notifications()` 加了只读事务；见下方处置建议 |
+| 2 | 违反（成立） | `StudentCenterService.java:57` `@Transactional(readOnly = true)` | 规则 2 末条要求「只读请求不加事务」，此处 `notifications()` 加了只读事务；2026-12-06 按第五节处置（修订规则 2），当前代码不再构成违反 |
 | 8 | 符合 | `StudentCenterService#markRead` | 非本人 / 不存在的通知抛 `NOT_FOUND` 404，不泄露存在性 |
 | 11 | 符合 | `pom.xml` | 未引入禁用依赖 |
 | 12 | 符合 | `WaitlistMapper.xml` 的 `findByStudentId` | 候补序号用 `ROW_NUMBER()` 读时计算，未落库 |
@@ -98,7 +98,7 @@
 | 误报 | 1 条 |
 | 复核未发现漏报 | 0 条 |
 
-5 条成立中有 4 条是同一个已知偏离——规则 19 的测试库选择（H2 手写 schema，D-016 已登记取舍）。真正由工作流**新发现**的只有 1 条：0-3 的 `StudentCenterService.java:57` 在只读查询上加了 `@Transactional(readOnly = true)`，字面违反规则 2，风险低但有依据。
+5 条成立中有 4 条是同一个已知偏离——规则 19 的测试库选择（H2 手写 schema，D-016 已登记取舍）。真正由工作流**新发现**的只有 1 条：0-3 的 `StudentCenterService.java:57` 在只读查询上加了 `@Transactional(readOnly = true)`，字面违反规则 2，风险低但有依据。该条已于 2026-12-06 处置，处置方式与理由见第五节。
 
 1 条误报在 3-1（规则 8）：工具看到未捕获 `DuplicateKeyException` 就判违反，没有读全局处理器，属于「只看 diff 不追调用链」的固有局限。
 
@@ -108,6 +108,18 @@
 
 它替代不了的部分也很清楚：不读调用链（规则 8 那条误报）、不判断测试是否覆盖了业务不变量、不做业务不变量推理。这些仍要人做。
 
-## 五、处置建议
+## 五、处置
 
-规则 2 的那条新发现建议二选一，改动都是一行：去掉 `notifications()` 上的 `@Transactional(readOnly = true)`（两次查询的一致性由单次请求内的可重复读保证，实际影响很小），或在规则 2 增加一句「只读事务可以用 `readOnly = true`，不算加事务」。前者改代码，后者改规则，都能消除这条不一致。规则 19 维持 D-016 的取舍，不处置。
+### 规则 2（2026-12-06 已处置）
+
+采用**修订规则**，不改代码。依据是：`StudentCenterService` 的类注释在 0-3 时已写明「通知列表需在同一快照内读取 items 与未读数，使用只读事务（规则 2）」，说明这是有意的设计而不是疏忽；去掉事务会让 items 与 unreadCount 在并发标记已读时来自不同快照，等于用一个字面违规换一次真实的不一致。
+
+规则 2 末条改为：
+
+> 只读请求不加事务。**唯一例外**：同一个响应里需要两次以上读取、且必须来自同一快照时（例如通知列表同时返回 items 与未读数），可以用 `@Transactional(readOnly = true)`——只读事务不写库，不违背本条的意图；只有单次查询的只读接口仍不加事务。
+
+处置后，0-3 那条判定**在当前代码上不再成立**：`notifications()` 落在例外范围内。本报告保留原判定（它是对 `fd8908a` 那次提交的审计快照），在此单独记录处置结果；`StudentCenterService` 的类注释也同步注明「规则 2 的只读快照例外」。
+
+### 规则 19（维持不处置）
+
+维持 D-016 的取舍：评审机无 Docker、改连本地测试库需重写 41 个测试类的夹具，代价高于收益。该偏离已登记在 `deferred-work.md`，四次运行判定一致，不视为新问题。

@@ -104,5 +104,5 @@ action_items:
     note: 见 D-010 与 deferred-work 的 VG1；当前由 README 验收路径手工覆盖
   - id: AI-4
     title: 处置 0-3 只读查询与规则 2 的偏差
-    status: open
-    note: 见 rule-compliance-check-report.md 第五节；二选一：去掉 readOnly 事务，或修订规则措辞
+    status: done
+    note: 2026-12-06 修订规则 2 末条，补入「同一响应多次读取需同快照」的只读事务例外；见 rule-compliance-check-report.md 第五节
