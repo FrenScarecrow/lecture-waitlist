@@ -6,7 +6,7 @@
 
 | 评分维度（分值） | 材料位置 | 看什么 |
 | --- | --- | --- |
-| 人机决策日志（25） | 根目录 `decision-log.md` | 16 条决策，其中否决 8 条、实质修改 7 条；每条含触发、建议、判断与依据、结果、事后验证，依据指向具体 FR / NFR / ADR |
+| 人机决策日志（25） | 根目录 `decision-log.md` | 16 条决策，其中否决 8 条、实质修改 6 条、接受偏离 1 条；每条含触发、建议、判断与依据、结果、事后验证，依据指向具体 FR / NFR / ADR |
 | 规划产物的可追溯性（20） | 根目录 `traceability.md` | 14 条 FR 的 `FR → ADR → 故事 → spec → 测试` 索引；另含 FR-5、FR-12 的逐条验收标准映射，抽查任一条可在三十秒内走通 |
 | 实现与质量（20） | `lecture-waitlist-backend/`、`lecture-waitlist-front/`；本文档的「测试」「验收路径」两节 | 42 个测试类、275 个用例全绿；`retrospective.md §3.2` 是 NFR → 测试证据的对应表；每个故事的评审处置见 `spec-*.md` 的 Review Triage Log |
 | 工作拆分与敏捷执行（15） | `_bmad-output/planning-artifacts/epics/…/epics.md` 与 `stories/`；`_bmad-output/implementation-artifacts/sprint-status.yaml` | 4 个史诗、15 个故事（12 业务 + 3 支撑）；每条验收标准都能翻译成测试断言；冲刺状态单独提交 46 次 |
