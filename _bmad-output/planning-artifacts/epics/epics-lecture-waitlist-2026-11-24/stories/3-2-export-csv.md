@@ -3,9 +3,9 @@ story_key: "3.2"
 title: "报名名单导出"
 epic: "史诗三 运营与治理"
 fr: ["FR-13"]
-adr: []
+adr: ["ADR-012"]
 rules: ["规则 14"]
-status: draft
+status: done
 ---
 
 # Story 3.2：报名名单导出
