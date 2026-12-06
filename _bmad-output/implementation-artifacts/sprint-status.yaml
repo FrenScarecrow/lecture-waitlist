@@ -89,4 +89,20 @@ development_status:
   epic-3-retrospective: optional
 
 # Action items committed during retrospectives (section created by the retrospective workflow)
-action_items: []
+action_items:
+  - id: AI-1
+    title: 故事文件 status 与 sprint-status 双写
+    status: done
+    note: 2026-12-06 收尾核对，15 个故事由 draft 同步为 done（提交 87deb4f）
+  - id: AI-2
+    title: 统一测试库口径（H2 手写 schema 与 MySQL 漂移）
+    status: open
+    note: 见 retrospective §1.4、D-016 与 deferred-work；评估 Testcontainers 或独立测试库
+  - id: AI-3
+    title: 补前端自动化测试
+    status: open
+    note: 见 D-010 与 deferred-work 的 VG1；当前由 README 验收路径手工覆盖
+  - id: AI-4
+    title: 处置 0-3 只读查询与规则 2 的偏差
+    status: open
+    note: 见 rule-compliance-check-report.md 第五节；二选一：去掉 readOnly 事务，或修订规则措辞
