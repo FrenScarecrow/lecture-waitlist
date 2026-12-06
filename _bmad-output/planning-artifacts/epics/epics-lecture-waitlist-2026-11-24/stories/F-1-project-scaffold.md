@@ -5,7 +5,7 @@ epic: "支撑故事（Foundation）"
 fr: []
 adr: ["ADR-001", "ADR-002", "ADR-003", "ADR-010"]
 rules: ["规则 6", "规则 8", "规则 9", "规则 11", "规则 15", "规则 19", "规则 20"]
-status: draft
+status: done
 ---
 
 # Story F-1：工程脚手架

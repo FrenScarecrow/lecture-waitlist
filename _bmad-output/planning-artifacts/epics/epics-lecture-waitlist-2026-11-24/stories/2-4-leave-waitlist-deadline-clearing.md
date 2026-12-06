@@ -5,7 +5,7 @@ epic: "史诗二 候补与自动补位"
 fr: ["FR-10"]
 adr: ["ADR-006", "ADR-009", "ADR-011"]
 rules: ["规则 7", "规则 16", "规则 19"]
-status: draft
+status: done
 ---
 
 # Story 2.4：退出候补与截止清空

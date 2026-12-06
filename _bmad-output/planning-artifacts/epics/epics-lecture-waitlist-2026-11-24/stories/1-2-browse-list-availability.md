@@ -5,7 +5,7 @@ epic: "史诗一 讲座发布与报名"
 fr: ["FR-4"]
 adr: ["ADR-004", "ADR-011"]
 rules: ["规则 6", "规则 7"]
-status: draft
+status: done
 ---
 
 # Story 1.2：浏览列表与实时余量

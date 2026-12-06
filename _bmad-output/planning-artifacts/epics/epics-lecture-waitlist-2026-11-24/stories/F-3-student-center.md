@@ -5,7 +5,7 @@ epic: "支撑故事（Foundation）"
 fr: ["FR-2"]
 adr: ["ADR-009"]
 rules: ["规则 14"]
-status: draft
+status: done
 ---
 
 # Story F-3：学生个人中心

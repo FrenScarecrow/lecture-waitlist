@@ -5,7 +5,7 @@ epic: "支撑故事（Foundation）"
 fr: ["FR-1", "FR-2"]
 adr: ["ADR-008"]
 rules: ["规则 8", "规则 14"]
-status: draft
+status: done
 ---
 
 # Story F-2：账号与角色

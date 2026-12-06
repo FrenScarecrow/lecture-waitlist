@@ -5,7 +5,7 @@ epic: "史诗三 运营与治理"
 fr: ["FR-14"]
 adr: ["ADR-004"]
 rules: ["规则 8", "规则 10", "规则 14"]
-status: draft
+status: done
 ---
 
 # Story 3.3：关键操作日志

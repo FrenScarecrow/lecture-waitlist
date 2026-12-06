@@ -5,7 +5,7 @@ epic: "史诗二 候补与自动补位"
 fr: ["FR-8"]
 adr: ["ADR-005", "ADR-006", "ADR-007", "ADR-009"]
 rules: ["规则 3", "规则 5", "规则 10", "规则 18"]
-status: draft
+status: done
 ---
 
 # Story 2.2：取消触发直接补位

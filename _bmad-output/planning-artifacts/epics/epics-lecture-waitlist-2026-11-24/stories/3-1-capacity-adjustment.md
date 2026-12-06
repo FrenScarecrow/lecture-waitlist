@@ -5,7 +5,7 @@ epic: "史诗三 运营与治理"
 fr: ["FR-12"]
 adr: ["ADR-005", "ADR-006", "ADR-007", "ADR-009"]
 rules: ["规则 3", "规则 5", "规则 8", "规则 13", "规则 19"]
-status: draft
+status: done
 ---
 
 # Story 3.1：容量调整

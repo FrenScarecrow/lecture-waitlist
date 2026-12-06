@@ -5,7 +5,7 @@ epic: "史诗二 候补与自动补位"
 fr: ["FR-7"]
 adr: ["ADR-004", "ADR-005", "ADR-007"]
 rules: ["规则 3", "规则 8", "规则 12", "规则 17"]
-status: draft
+status: done
 ---
 
 # Story 2.1：满员提示与主动加入候补

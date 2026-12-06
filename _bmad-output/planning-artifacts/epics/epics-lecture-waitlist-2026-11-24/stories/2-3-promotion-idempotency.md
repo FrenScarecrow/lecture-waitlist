@@ -5,7 +5,7 @@ epic: "史诗二 候补与自动补位"
 fr: ["FR-9"]
 adr: ["ADR-004", "ADR-006"]
 rules: ["规则 9", "规则 18", "规则 19"]
-status: draft
+status: done
 ---
 
 # Story 2.3：补位幂等与重复触发防护

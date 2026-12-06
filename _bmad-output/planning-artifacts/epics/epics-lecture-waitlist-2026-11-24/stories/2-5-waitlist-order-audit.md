@@ -5,7 +5,7 @@ epic: "史诗二 候补与自动补位"
 fr: ["FR-11"]
 adr: ["ADR-004", "ADR-007"]
 rules: ["规则 10", "规则 12", "规则 13"]
-status: draft
+status: done
 ---
 
 # Story 2.5：候补顺序审计
