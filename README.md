@@ -106,6 +106,26 @@ CREATE DATABASE IF NOT EXISTS `lecture_waitlist`
 
 启动后访问 <http://localhost:8080/> 即可看到登录页。
 
+### 免构建启动（可选）
+
+若已拿到构建好的可执行包（或本机执行过 `./build.sh` / `build.cmd`），可直接启动，不再需要 Maven 与 Node：
+
+```bash
+# Linux / macOS / Git Bash
+java -jar lecture-waitlist-backend/target/lecture-waitlist-backend-0.1.0.jar
+```
+
+```cmd
+:: Windows cmd（cmd 不会读取 .env，请先在当前窗口设置三个数据源变量）
+java -jar lecture-waitlist-backend\target\lecture-waitlist-backend-0.1.0.jar
+```
+
+前置条件与源码运行相同：JDK 21、一个可用的 MySQL 8 库，以及 `DB_URL` / `DB_USER` / `DB_PASSWORD`（也可写成 `--spring.datasource.url=...`、`--spring.datasource.username=...`、`--spring.datasource.password=...` 命令行参数）。首次启动时 Flyway 自动建表并写入 4 个初始账号，日志出现 `Started LectureWaitlistApplication` 后访问 <http://localhost:8080/> 即可登录。
+
+包内已包含前端静态资源与 `db/migration` 下的迁移脚本，因此**不需要 `npm`，也不需要手工导入 SQL**。时区不需要额外配置：应用内部用 `Clock.systemUTC()` 取当前时间，与运行机器的时区无关。
+
+> 该 jar 由 `mvn clean package` 生成，位于 `target/`，不随 Git 仓库分发（`.gitignore` 已排除）；需要时按上文「一条命令构建」自行构建，或向组内索取构建产物。
+
 ## 初始账号
 
 | 角色   | 用户名      | 密码         |
