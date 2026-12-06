@@ -11,7 +11,7 @@
 | 实现与质量（20） | `lecture-waitlist-backend/`、`lecture-waitlist-front/`；本文档的「测试」「验收路径」两节 | 42 个测试类、275 个用例全绿；`retrospective.md §3.2` 是 NFR → 测试证据的对应表；每个故事的评审处置见 `spec-*.md` 的 Review Triage Log |
 | 工作拆分与敏捷执行（15） | `_bmad-output/planning-artifacts/epics/…/epics.md` 与 `stories/`；`_bmad-output/implementation-artifacts/sprint-status.yaml`；`retrospective.md §3.4、§3.5` | 4 个史诗、15 个故事（12 业务 + 3 支撑）；每条验收标准都能翻译成测试断言；冲刺状态单独提交 48 次；§3.4 是「故事 → 提交 → 日期」的执行对照，§3.5 是复盘产出的四项改进项 |
 | 两个必做实验（15） | 根目录 `experiment-a.md`、`experiment-a-y-review.md`；`retrospective.md §1、§2` | 实验 A 的设计与控制变量、两组评审原文（X 23 条、Y 18 条）、六条局限；实验 B 的豁免说明在复盘第二节 |
-| 演示与团队协作（5） | `git log`；终期演示录屏 | 提交记录与演示内容 |
+| 演示与团队协作（5） | 本文档的「团队分工」一节；终期演示录屏 | 四人的职责划分与对应产物；提交分布说明；演示内容 |
 | 加分项（≤5） | `.trae/skills/rule-compliance-check/SKILL.md`；根目录 `rule-compliance-check-report.md`；`retrospective.md §4` | 用 bmb 模块自定义的规则检查工作流，以及对 4 个提交、50 条判定的复核结果 |
 
 必交产物的完整路径：
@@ -166,6 +166,19 @@ cd lecture-waitlist-backend && mvn test
 ## 可选：Docker
 
 提供 `docker-compose.yml`（`backend` + `mysql` 两容器），标注为**可选**、不作为验收前提；本机无 Docker 时使用上面的本地 MySQL 主路径。
+
+## 团队分工
+
+四人小组。分工按「谁对哪一段负责」划分，不按代码行数；仓库的提交由组长统一执行，原因见本节末。
+
+| 学号 / 姓名 | 角色 | 负责范围 | 对应产物 |
+| --- | --- | --- | --- |
+| 2601020045 李立健 | 组长 | 选题与范围裁剪、全部规划产物（简报 / PRD / 架构与 12 条 ADR / 20 条规则 / 史诗拆分）、支撑故事 0-1～0-3、故事 3-1～3-3、决策日志、实验 A、加分项 | `brief.md`、`prd.md`、`architecture.md`、`project-context.md`、6 份 spec、`decision-log.md`、`experiment-a.md`、`rule-compliance-check-report.md` |
+| 2601020022 冯奕哲 | 成员 | 故事 1-1 发布讲座、1-2 浏览列表与实时余量、1-3 报名讲座；演示（参与录制） | `spec-1-1`、`spec-1-2`、`spec-1-3`、发布 / 列表 / 报名接口、`LectureListControllerTest`、`RegistrationConcurrencyTest` |
+| 2601020020 蔡宇 | 成员 | 故事 1-4 取消报名、2-1 加入候补、2-2 取消触发补位；演示（参与录制） | `spec-1-4`、`spec-2-1`、`spec-2-2`、`LectureService` 的取消与补位路径、`JoinWaitlistControllerTest`、`CancelPromotionConcurrencyTest` |
+| 2601020019 方鹏 | 成员 | 故事 2-3 补位幂等、2-4 退出候补与截止清空、2-5 候补顺序审计；编写团队 README 文档（readme.docx） | `spec-2-3`、`spec-2-4`、`spec-2-5`、`PromotionIdempotencyServiceTest`、`WaitlistClearSchedulerTest`、`WaitlistAuditRoundTripTest` |
+
+**提交分布说明**：仓库的 99 次提交由组长统一执行。四人的工作以规划产物、各故事 spec 的评审处置（Review Triage Log）、实验记录与演示的形式留在仓库中；提交线只保留一条，是为了避免多分支合并冲突与工具配置不一致。`decision-log.md` 的 16 条决策记录的是人对智能体建议的取舍，不涉及人际分歧。
 
 ## AI 使用声明
 
