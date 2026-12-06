@@ -87,6 +87,32 @@ CREATE DATABASE IF NOT EXISTS `lecture_waitlist`
 
 > 登录鉴权在故事 0-2 实现；本故事仅提供登录页外壳与账号 seed。
 
+## 测试
+
+后端测试不需要 MySQL、Docker 或网络，使用 H2 内存库（MODE=MySQL）与手写 schema 运行：
+
+```bash
+cd lecture-waitlist-backend && mvn test
+```
+
+预期输出末行为 `Tests run: 275, Failures: 0, Errors: 0, Skipped: 0`，随后 `BUILD SUCCESS`（274 个业务与契约用例 + 1 个启动可用性用例）。某个并发用例若偶发失败，先单独重跑该测试类再判断，不要直接认定功能有问题。
+
+覆盖重点与复盘 §3.2 的 NFR 证据表逐条对应：并发抢最后一个名额（`RegistrationConcurrencyTest`）、同一空位并发补位只补一次（`CancelPromotionConcurrencyTest`）、补位幂等与孤儿自愈（`PromotionIdempotencyServiceTest`）、审计回放（`WaitlistAuditRoundTripTest`）、CSV 导出（`RegistrationExportServiceTest`）、启动可用性（`StartupHealthTest`）。
+
+前端没有自动化测试，由下面的验收路径手工覆盖。
+
+## 验收路径（5 步）
+
+按顺序执行，每步给出预期结果；这也是 NFR-4「单机部署、零外部依赖、一条命令启动」的人工证据。
+
+1. **构建**：`./build.sh`（Windows 用 `build.cmd`）。预期：前端产物落入 `lecture-waitlist-backend/src/main/resources/static/`，后端打出 `target/lecture-waitlist-backend-0.1.0.jar`，无报错。
+2. **启动**：按上文设置 `DB_URL` / `DB_USER` / `DB_PASSWORD` 后执行 `cd lecture-waitlist-backend && mvn spring-boot:run`。预期：日志出现 Flyway 迁移与 `Started LectureWaitlistApplication`；`curl http://localhost:8080/api/health` 返回 `{"code":"OK","message":"success","data":{"status":"UP","service":"lecture-waitlist-backend"}}`。
+3. **管理员发布**：浏览器打开 `http://localhost:8080/`，用 `admin / admin123` 登录，发布一场时间为将来、容量为 1 的讲座。预期：列表出现该讲座，余量显示 1。
+4. **学生报名与满员**：用 `20260001 / student123` 登录并报名。预期：余量变为 0；换 `20260002` 登录，看到「已满」并可加入候补，拿到顺序号 1。
+5. **取消与补位**：回到 `20260001` 取消报名。预期：名额立即释放，`20260002` 变为「已报名」并在个人中心收到「您已补位成功」的站内通知；管理员在「候补顺序审计」与「关键操作日志」中能看到本次取消与补位记录。
+
+第 5 步同时覆盖 FR-6、FR-8、FR-9、FR-11、FR-14 与 NFR-2 / NFR-3；第 2 步覆盖 NFR-4。
+
 ## 可选：Docker
 
 提供 `docker-compose.yml`（`backend` + `mysql` 两容器），标注为**可选**、不作为验收前提；本机无 Docker 时使用上面的本地 MySQL 主路径。

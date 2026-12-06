@@ -34,7 +34,7 @@
 | NFR-1 并发正确性 | 并发争抢最后一个名额时只有一人成功；有效报名数不超过容量 | `RegistrationConcurrencyTest#hundredThreadsCompeteForLastSeatOnlyOneWins`；`CancelPromotionConcurrencyTest#twoConcurrentTriggersForSameSlotPromoteExactlyOnce`；`CapacityAdjustmentConcurrencyTest#twoConcurrentExpansionsPromoteOnlyOnce`；`PromotionAtomicConsumeTest#atomicConsumeZeroRowsDoesNotInsertPromotedRegistration` |
 | NFR-2 补位正确性 | 按候补顺序补位、同一空位只补一人、重复触发不二次补位、可审计还原 | `PromotionIdempotencyServiceTest#duplicateTriggerOfSameSlotPromotesOnlyOnce`、`#orphanHeadIsDeletedAndNextCandidatePromoted`；`CancelPromotionServiceTest#promoteOrdersBySortTsWithinCohort`、`#promoteBreaksSortTsTiesById`；`WaitlistAuditRoundTripTest#promoteWrittenBeforeJsonRemovesPromotedWaitlistRow`、`#resizeShrinkWrittenMovedJsonRoundTripsThroughReplay` |
 | NFR-3 补位时延 | 取消事务提交即完成补位，不依赖后台任务 | `CancelPromotionServiceTest#cancelWithWaitlistPromotesHeadAndWritesNotificationAndAudit`：单次调用内同时断言报名行、通知与审计写入 |
-| NFR-4 部署与环境 | 单机部署、零外部依赖、一条命令启动 | `SchedulingWiringTest#productionContextRegistersWaitlistClearTask`；`ScaffoldSmokeTest#seededAdminPasswordMatches`、`#seededStudentPasswordMatches`；运行路径见 README「构建」「启动」两节 |
+| NFR-4 部署与环境 | 单机部署、零外部依赖、一条命令启动 | `StartupHealthTest#productionContextStartsAndReportsUp`（完整上下文零外部服务启动并报告 UP）；`SchedulingWiringTest#productionContextRegistersWaitlistClearTask`；`ScaffoldSmokeTest#seededAdminPasswordMatches`、`#seededStudentPasswordMatches`；运行路径见 README「构建」「启动」与「验收路径」三节 |
 
 ## 三、两条 FR 的逐条验收标准映射
 

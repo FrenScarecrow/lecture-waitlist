@@ -55,7 +55,7 @@
 
 ### 3.1 交付规模
 
-15 个故事（12 业务 + 3 支撑）全部完成；后端 50 个 Java 源文件、41 个测试类、274 个测试方法（统计口径：`src/test/java` 下带 `@Test` 的方法数，与 `mvn test` 的 Tests run 合计一致；不含实验 A 对照组分支的两个测试类）；前端 3 个视图；仓库共 90 余次提交（截至 2026-12-06 收尾），其中 `sprint-status.yaml` 单独提交 46 次，构成过程证据。
+15 个故事（12 业务 + 3 支撑）全部完成；后端 50 个 Java 源文件、42 个测试类、275 个测试方法（统计口径：`src/test/java` 下带 `@Test` 的方法数，与 `mvn test` 的 Tests run 合计一致；不含实验 A 对照组分支的两个测试类）；前端 3 个视图；仓库共 90 余次提交（截至 2026-12-06 收尾），其中 `sprint-status.yaml` 单独提交 46 次，构成过程证据。
 
 复核命令：`grep -rE '^\s*@Test\b' lecture-waitlist-backend/src/test/java | wc -l`（测试方法数）、`git log --oneline | wc -l`（提交数）、`git log --oneline -- _bmad-output/implementation-artifacts/sprint-status.yaml | wc -l`（状态提交数）。这些数字会随代码与提交继续变化，引用时以命令输出为准。
 
@@ -66,7 +66,7 @@
 | NFR-1 并发正确性 | 并发争抢最后一个名额时只有一人成功；有效报名数不超过容量 | `RegistrationConcurrencyTest#hundredThreadsCompeteForLastSeatOnlyOneWins`（百线程抢一个名额）；`CancelPromotionConcurrencyTest#twoConcurrentTriggersForSameSlotPromoteExactlyOnce`（同一空位并发触发只补一次）；`CapacityAdjustmentConcurrencyTest#twoConcurrentExpansionsPromoteOnlyOnce`（并发扩容不超补） |
 | NFR-2 补位正确性 | 按候补顺序补位、同一空位只补一人、重复触发不二次补位、可审计还原 | `PromotionIdempotencyServiceTest#duplicateTriggerOfSameSlotPromotesOnlyOnce`、`#orphanHeadIsDeletedAndNextCandidatePromoted`；`PromotionAtomicConsumeTest#atomicConsumeZeroRowsDoesNotInsertPromotedRegistration`；`CancelPromotionServiceTest#promoteOrdersBySortTsWithinCohort`、`#promoteBreaksSortTsTiesById`；`WaitlistAuditRoundTripTest#promoteWrittenBeforeJsonRemovesPromotedWaitlistRow`、`#resizeShrinkWrittenMovedJsonRoundTripsThroughReplay` |
 | NFR-3 补位时延 | 取消事务提交即完成补位，不依赖后台任务 | `CancelPromotionServiceTest#cancelWithWaitlistPromotesHeadAndWritesNotificationAndAudit`：一次取消调用内同时断言报名行变更、通知与审计写入，补位与取消在同一事务内完成 |
-| NFR-4 部署与环境 | 单机部署、零外部依赖、一条命令启动 | `SchedulingWiringTest#productionContextRegistersWaitlistClearTask`：定时任务随应用上下文自动注册，证明单进程内自带清空能力；另有 `ScaffoldSmokeTest` 校验统一 envelope 与 seed 账号；运行路径由 README 的构建与启动步骤覆盖 |
+| NFR-4 部署与环境 | 单机部署、零外部依赖、一条命令启动 | `StartupHealthTest#productionContextStartsAndReportsUp`：完整生产上下文在无任何外部服务的条件下启动并报告 `UP`；`SchedulingWiringTest#productionContextRegistersWaitlistClearTask`：定时任务随上下文自动注册；`ScaffoldSmokeTest`：统一 envelope 与 seed 账号；真实部署路径（MySQL + 一条命令构建启动）由 README「构建」「启动」与「验收路径」5 步覆盖 |
 
 ### 3.3 过程数据
 
