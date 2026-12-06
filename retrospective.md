@@ -55,7 +55,7 @@
 
 ### 3.1 交付规模
 
-15 个故事（12 业务 + 3 支撑）全部完成；后端 50 个 Java 源文件、41 个测试类、274 个测试方法（统计口径：`src/test/java` 下带 `@Test` 的方法数，与 `mvn test` 的 Tests run 合计一致；不含实验 A 对照组分支的两个测试类）；前端 3 个视图；仓库共 90 次提交（截至 2026-12-06 收尾），其中 `sprint-status.yaml` 单独提交 46 次，构成过程证据。
+15 个故事（12 业务 + 3 支撑）全部完成；后端 50 个 Java 源文件、41 个测试类、274 个测试方法（统计口径：`src/test/java` 下带 `@Test` 的方法数，与 `mvn test` 的 Tests run 合计一致；不含实验 A 对照组分支的两个测试类）；前端 3 个视图；仓库共 90 余次提交（截至 2026-12-06 收尾），其中 `sprint-status.yaml` 单独提交 46 次，构成过程证据。
 
 复核命令：`grep -rE '^\s*@Test\b' lecture-waitlist-backend/src/test/java | wc -l`（测试方法数）、`git log --oneline | wc -l`（提交数）、`git log --oneline -- _bmad-output/implementation-artifacts/sprint-status.yaml | wc -l`（状态提交数）。这些数字会随代码与提交继续变化，引用时以命令输出为准。
 
