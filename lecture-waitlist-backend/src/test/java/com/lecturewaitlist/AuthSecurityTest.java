@@ -12,6 +12,7 @@ import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
 import com.lecturewaitlist.service.AuthService;
+import com.lecturewaitlist.service.AdminLectureOverviewService;
 import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.RegistrationExportService;
@@ -100,6 +101,9 @@ class AuthSecurityTest {
 
     @MockitoBean
     private AuditLogQueryService auditLogQueryService;
+
+    @MockitoBean
+    private AdminLectureOverviewService adminLectureOverviewService;
 
     @Test
     void passwordEncoderUsesBCrypt() {

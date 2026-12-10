@@ -2,10 +2,12 @@ package com.lecturewaitlist.controller;
 
 import com.lecturewaitlist.common.ApiResponse;
 import com.lecturewaitlist.common.BizException;
+import com.lecturewaitlist.domain.AdminLectureOverviewItem;
 import com.lecturewaitlist.domain.AuditLogPage;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.ResizeCapacityResult;
 import com.lecturewaitlist.domain.WaitlistOrderView;
+import com.lecturewaitlist.service.AdminLectureOverviewService;
 import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.RegistrationExportService;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,7 +38,8 @@ import java.util.Map;
  * 2-5：GET /lectures/{id}/waitlist-audit?at= 只读回放候补顺序审计；
  * 3-1：PUT /lectures/{id}/capacity 调整容量（扩容按候补顺序补位、缩容移入 front 候补）；
  * 3-2：GET /lectures/{id}/registrations.csv 导出报名名单；
- * 3-3：GET /audit-logs 只读查看关键操作日志（游标分页）。
+ * 3-3：GET /audit-logs 只读查看关键操作日志（游标分页）；
+ * 4-1：GET /lectures 只读讲座总览（含已结束，含报名/候补计数）。
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -45,14 +49,17 @@ public class AdminController {
     private final WaitlistAuditService waitlistAuditService;
     private final RegistrationExportService registrationExportService;
     private final AuditLogQueryService auditLogQueryService;
+    private final AdminLectureOverviewService adminLectureOverviewService;
 
     public AdminController(LectureService lectureService, WaitlistAuditService waitlistAuditService,
                            RegistrationExportService registrationExportService,
-                           AuditLogQueryService auditLogQueryService) {
+                           AuditLogQueryService auditLogQueryService,
+                           AdminLectureOverviewService adminLectureOverviewService) {
         this.lectureService = lectureService;
         this.waitlistAuditService = waitlistAuditService;
         this.registrationExportService = registrationExportService;
         this.auditLogQueryService = auditLogQueryService;
+        this.adminLectureOverviewService = adminLectureOverviewService;
     }
 
     @GetMapping("/health")
@@ -67,6 +74,15 @@ public class AdminController {
     public ApiResponse<Lecture> createLecture(@Valid @RequestBody CreateLectureRequest request,
                                              Authentication authentication) {
         return ApiResponse.ok(lectureService.create(principalId(authentication), request));
+    }
+
+    /**
+     * 4-1 讲座总览：只读返回全部讲座（含已结束），按 {@code start_at DESC, id DESC}，
+     * 含 id/标题/起止时间/容量/派生状态/报名数/候补数；无数据返回 {@code data: []}。
+     */
+    @GetMapping("/lectures")
+    public ApiResponse<List<AdminLectureOverviewItem>> lectures() {
+        return ApiResponse.ok(adminLectureOverviewService.list());
     }
 
     /**

@@ -83,4 +83,19 @@
         LIMIT #{limit}
     </select>
 
+    <!-- 4-1 管理端讲座总览：全部讲座（含已结束），报名/候补计数读时派生，start_at 倒序、同刻按 id 倒序 -->
+    <select id="findAllWithCounts"
+            resultType="com.lecturewaitlist.domain.AdminLectureOverviewRow">
+        SELECT
+            l.id,
+            l.title,
+            l.start_at,
+            l.end_at,
+            l.capacity,
+            (SELECT COUNT(*) FROM `registration` r WHERE r.lecture_id = l.id) AS registered_count,
+            (SELECT COUNT(*) FROM `waitlist_entry` w WHERE w.lecture_id = l.id) AS waitlisted_count
+        FROM `lecture` l
+        ORDER BY l.start_at DESC, l.id DESC
+    </select>
+
 </mapper>

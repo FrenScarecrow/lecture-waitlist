@@ -1,5 +1,6 @@
 package com.lecturewaitlist.mapper;
 
+import com.lecturewaitlist.domain.AdminLectureOverviewRow;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
 import org.apache.ibatis.annotations.Mapper;
@@ -47,4 +48,10 @@ public interface LectureMapper {
      * 扫描是普通读、不加锁；每场清空的 {@code FOR UPDATE} 与独立事务在 Service 内完成。
      */
     List<Long> findExpiredWaitlistIds(@Param("now") Instant now, @Param("limit") int limit);
+
+    /**
+     * 4-1 管理端讲座总览：查<strong>全部</strong>讲座（含已结束），报名/候补计数读时派生（规则 6，不落计数列），
+     * 排序 {@code start_at DESC, id DESC}。只读查询，不加锁、不加事务（规则 2）；{@code status} 由 service 派生。
+     */
+    List<AdminLectureOverviewRow> findAllWithCounts();
 }

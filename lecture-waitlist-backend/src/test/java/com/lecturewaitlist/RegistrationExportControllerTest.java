@@ -9,6 +9,7 @@ import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
+import com.lecturewaitlist.service.AdminLectureOverviewService;
 import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.RegistrationExportService;
@@ -68,6 +69,9 @@ class RegistrationExportControllerTest {
 
     @MockitoBean
     private AuditLogQueryService auditLogQueryService;
+
+    @MockitoBean
+    private AdminLectureOverviewService adminLectureOverviewService;
 
     // @MapperScan 注册的 MapperFactoryBean 在切片中仍需占位，避免缺 SqlSessionFactory 拉起失败。
     @MockitoBean

@@ -75,6 +75,60 @@
           </el-form>
         </el-tab-pane>
 
+        <el-tab-pane label="讲座总览" name="overview">
+          <p class="welcome">OVERVIEW</p>
+          <h2 class="publish-title">讲座总览</h2>
+          <p class="publish-subtitle">全部讲座（含已结束），可按行直接进入容量调整、候补审计与名单导出。</p>
+
+          <el-button
+            type="primary"
+            :loading="overviewLoading"
+            :disabled="overviewLoading"
+            class="overview-refresh"
+            @click="loadOverview"
+          >
+            {{ overviewLoading ? '加载中…' : '刷新总览' }}
+          </el-button>
+
+          <div class="publish-error" role="alert">{{ overviewError }}</div>
+
+          <el-table
+            :data="overviewItems"
+            class="overview-table"
+            empty-text="暂无讲座"
+          >
+            <el-table-column prop="id" label="讲座 id" width="90" />
+            <el-table-column label="标题" min-width="160">
+              <template #default="{ row }">{{ row.title }}</template>
+            </el-table-column>
+            <el-table-column label="开始时间" min-width="150">
+              <template #default="{ row }">{{ formatShanghai(row.startAt) }}</template>
+            </el-table-column>
+            <el-table-column label="结束时间" min-width="150">
+              <template #default="{ row }">{{ formatShanghai(row.endAt) }}</template>
+            </el-table-column>
+            <el-table-column prop="capacity" label="容量" width="80" />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">{{ row.status }}</template>
+            </el-table-column>
+            <el-table-column prop="registeredCount" label="报名数" width="90" />
+            <el-table-column prop="waitlistedCount" label="候补数" width="90" />
+            <el-table-column label="操作" min-width="230">
+              <template #default="{ row }">
+                <el-button link type="primary" class="overview-action" @click="openResize(row.id)">
+                  容量调整
+                </el-button>
+                <el-button link type="primary" class="overview-action" @click="openAudit(row.id)">
+                  候补审计
+                </el-button>
+                <el-button link type="primary" class="overview-action" @click="openExport(row.id)">
+                  导出名单
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
         <el-tab-pane label="容量调整" name="resize">
           <p class="welcome">CAPACITY</p>
           <h2 class="publish-title">容量调整</h2>
@@ -325,7 +379,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   ElForm,
   ElFormItem,
@@ -358,6 +412,38 @@ const type = ref('')
 
 const error = ref('')
 const submitting = ref(false)
+
+interface AdminLectureOverviewItem {
+  id: number
+  title: string
+  startAt: string
+  endAt: string
+  capacity: number
+  status: string
+  registeredCount: number
+  waitlistedCount: number
+}
+
+const overviewItems = ref<AdminLectureOverviewItem[]>([])
+const overviewError = ref('')
+const overviewLoading = ref(false)
+
+// 4-1：全部讲座（含已结束）只读总览；时间由后端按 UTC 返回，这里只做展示层转换（规则 15）。
+async function loadOverview() {
+  overviewError.value = ''
+  overviewLoading.value = true
+  try {
+    const body = await request<AdminLectureOverviewItem[]>('/api/admin/lectures')
+    overviewItems.value = body.data ?? []
+  } catch (e) {
+    overviewItems.value = []
+    overviewError.value = e instanceof ApiError ? e.message : '加载失败，请稍后重试'
+  } finally {
+    overviewLoading.value = false
+  }
+}
+
+onMounted(loadOverview)
 
 interface WaitlistOrderEntry {
   seq: number
@@ -470,6 +556,27 @@ watch([resizeLectureId, resizeCapacity], () => {
   resizeError.value = ''
 })
 
+// 4-1 总览行入口：切到对应 tab、预填该讲座 id，并清空该 tab 上次的结果与错误。
+function openResize(id: number) {
+  resizeLectureId.value = id
+  resizeResult.value = null
+  resizeError.value = ''
+  activeTab.value = 'resize'
+}
+
+function openAudit(id: number) {
+  auditLectureId.value = id
+  auditResult.value = null
+  auditError.value = ''
+  activeTab.value = 'audit'
+}
+
+function openExport(id: number) {
+  exportLectureId.value = id
+  exportError.value = ''
+  activeTab.value = 'export'
+}
+
 function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
@@ -489,7 +596,7 @@ async function onSubmit() {
   error.value = ''
   submitting.value = true
   try {
-    await request<unknown>('/api/admin/lectures', {
+    const body = await request<{ id: number }>('/api/admin/lectures', {
       method: 'POST',
       body: JSON.stringify({
         title: title.value,
@@ -502,8 +609,10 @@ async function onSubmit() {
         type: type.value.trim() ? type.value : null
       })
     })
-    ElMessage.success('发布成功')
+    // 4-1：发布成功回显后端生成的讲座 id，并刷新总览以包含新讲座。
+    ElMessage.success(`发布成功，讲座 id：${body.data.id}`)
     resetForm()
+    await loadOverview()
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : '发布失败，请稍后重试'
   } finally {
@@ -838,6 +947,18 @@ async function onExport() {
 
 .audit-table {
   margin-top: 20px;
+}
+
+.overview-refresh {
+  margin-bottom: 12px;
+}
+
+.overview-table {
+  margin-top: 8px;
+}
+
+.overview-action {
+  margin-right: 8px;
 }
 
 .log-action-select {

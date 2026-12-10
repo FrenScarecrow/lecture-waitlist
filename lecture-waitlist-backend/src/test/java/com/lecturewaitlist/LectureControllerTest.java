@@ -10,6 +10,7 @@ import com.lecturewaitlist.mapper.NotificationMapper;
 import com.lecturewaitlist.mapper.RegistrationMapper;
 import com.lecturewaitlist.mapper.UserMapper;
 import com.lecturewaitlist.mapper.WaitlistMapper;
+import com.lecturewaitlist.service.AdminLectureOverviewService;
 import com.lecturewaitlist.service.AuditLogQueryService;
 import com.lecturewaitlist.service.LectureService;
 import com.lecturewaitlist.service.RegistrationExportService;
@@ -90,6 +91,9 @@ class LectureControllerTest {
 
     @MockitoBean
     private AuditLogQueryService auditLogQueryService;
+
+    @MockitoBean
+    private AdminLectureOverviewService adminLectureOverviewService;
 
     @Test
     void publishLectureReturns200AndDerivesRegDeadline() throws Exception {

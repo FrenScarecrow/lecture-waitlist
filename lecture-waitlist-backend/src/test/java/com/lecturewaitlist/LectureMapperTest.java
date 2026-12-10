@@ -1,5 +1,6 @@
 package com.lecturewaitlist;
 
+import com.lecturewaitlist.domain.AdminLectureOverviewRow;
 import com.lecturewaitlist.domain.Lecture;
 import com.lecturewaitlist.domain.LectureListItem;
 import com.lecturewaitlist.mapper.LectureMapper;
@@ -321,6 +322,49 @@ class LectureMapperTest {
         // 截止时刻相等不算过期（扫描条件为严格 reg_deadline < now）。
         assertTrue(lectureMapper.findExpiredWaitlistIds(
                 Instant.parse("2026-12-05T07:00:00Z"), 20).isEmpty());
+    }
+
+    @Test
+    void findAllWithCountsReturnsAllLecturesWithDerivedCountsOrderedByStartDescThenIdDesc() {
+        // 起止时间交错，且含已结束讲座：total 必须全部返回，不受 end_at > now 过滤。
+        Lecture ended = lecture("已结束讲座", "2026-11-01T08:00:00Z", "2026-11-01T10:00:00Z", 10);
+        Lecture earliest = lecture("最早未开始", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 10);
+        Lecture latest = lecture("最晚未开始", "2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", 10);
+        Lecture sameStart = lecture("同一开始时间", "2026-12-06T08:00:00Z", "2026-12-06T09:00:00Z", 10);
+        lectureMapper.insert(ended);
+        lectureMapper.insert(earliest);
+        lectureMapper.insert(latest);
+        lectureMapper.insert(sameStart);
+
+        insertRegistration(latest.getId(), 1L);
+        insertRegistration(latest.getId(), 2L);
+        insertWaitlistEntry(latest.getId(), 3L);
+        insertWaitlistEntry(latest.getId(), 4L);
+        insertWaitlistEntry(latest.getId(), 5L);
+
+        List<AdminLectureOverviewRow> rows = lectureMapper.findAllWithCounts();
+
+        // start_at DESC；开始时间相同按 id DESC（later insert 的 id 更大）。
+        assertEquals(
+                List.of(sameStart.getId(), latest.getId(), earliest.getId(), ended.getId()),
+                rows.stream().map(AdminLectureOverviewRow::getId).toList());
+
+        AdminLectureOverviewRow withCounts = rows.get(1);
+        assertEquals("最晚未开始", withCounts.getTitle());
+        assertEquals(Instant.parse("2026-12-06T08:00:00Z"), withCounts.getStartAt());
+        assertEquals(Instant.parse("2026-12-06T10:00:00Z"), withCounts.getEndAt());
+        assertEquals(10, withCounts.getCapacity());
+        assertEquals(2, withCounts.getRegisteredCount());
+        assertEquals(3, withCounts.getWaitlistedCount());
+
+        AdminLectureOverviewRow noCounts = rows.get(3);
+        assertEquals(0, noCounts.getRegisteredCount());
+        assertEquals(0, noCounts.getWaitlistedCount());
+    }
+
+    @Test
+    void findAllWithCountsReturnsEmptyWhenNoLectures() {
+        assertTrue(lectureMapper.findAllWithCounts().isEmpty());
     }
 
     private Lecture lectureWithDeadline(String title, String regDeadline) {
