@@ -54,7 +54,7 @@
 # 故事源文件：_bmad-output/planning-artifacts/epics/epics-lecture-waitlist-2026-11-24/stories/
 
 generated: 11-29-2026 16:43
-last_updated: 12-06-2026 14:40
+last_updated: 12-11-2026 00:11
 project: lecture-waitlist
 project_key: NOKEY
 tracking_system: file-system
@@ -87,6 +87,11 @@ development_status:
   3-2-export-csv: done
   3-3-audit-log: done
   epic-3-retrospective: optional
+
+  # 2026-12-10 交付后修订，未列入原冲刺计划
+  epic-4: in-progress
+  4-1-admin-lecture-overview: backlog
+  epic-4-retrospective: optional
 
 # Action items committed during retrospectives (section created by the retrospective workflow)
 action_items:
