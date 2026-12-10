@@ -2,7 +2,7 @@
 title: '4-1 管理端讲座总览与操作入口'
 type: 'feature'
 created: '2026-12-11'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -71,7 +71,7 @@ baseline_commit: 'f7919350f49fe53f9e4325ab1f09da9e2e181be2'
 - [x] `AdminHome.vue` — 讲座总览 tab、表格、刷新、三个预填入口、发布成功读 `data.id` — 管理端交互
 - [x] 测试 — 新增服务/控制器测试、`LectureMapperTest` 用例、既有切片补 mock — 覆盖 AC
 - [x] 验证 — `mvn test` 与 `./build.sh` 全绿并报告实际测试类/用例数 — 规则 20
-- [ ] `sprint-status.yaml` — in-progress → review → done，每次单独提交 — 跟踪要求（已置 review，待评审后置 done）
+- [x] `sprint-status.yaml` — in-progress → review → done，每次单独提交 — 跟踪要求（三次状态变更均已单独提交）
 
 **Acceptance Criteria:**
 
