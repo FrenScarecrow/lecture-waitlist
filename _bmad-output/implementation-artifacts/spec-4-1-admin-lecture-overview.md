@@ -2,7 +2,7 @@
 title: '4-1 管理端讲座总览与操作入口'
 type: 'feature'
 created: '2026-12-11'
-status: 'review'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -87,12 +87,39 @@ baseline_commit: 'f7919350f49fe53f9e4325ab1f09da9e2e181be2'
 
 - 后端：`AdminLectureOverviewRow`（bean，无 status）+ `findAllWithCounts()`（两条标量子查询派生计数，`ORDER BY l.start_at DESC, l.id DESC`）；`AdminLectureOverviewService` 用注入 `Clock` 派生「已发布/已开始/已结束」，单次只读查询不加事务（规则 2）；`AdminController` 构造器新增第 5 个依赖，`GET /api/admin/lectures` 仅取参/调 Service/返回 envelope。
 - 前端：`AdminHome.vue` 在「发布讲座」后插入「讲座总览」tab（进入页面即加载 + 刷新按钮 + `empty-text="暂无讲座"` + 错误行），行内三个 link 按钮分别切 tab 并预填 `resizeLectureId`/`auditLectureId`/`exportLectureId` 且清空该 tab 结果与错误；发布成功改为读 `body.data.id` 提示「发布成功，讲座 id：N」并刷新总览。
-- 测试：新增 `AdminLectureOverviewServiceTest`（7 例：三态边界 4 例 + 含已结束/顺序 + 计数 + 字段映射 + 空列表）、`AdminLectureOverviewControllerTest`（4 例：200/空列表/403/401，越权用例断言 Service 未被调用）、`LectureMapperTest` 增 2 例（排序+计数、空表）；6 个既有 `@WebMvcTest(AdminController.class)` 切片各补 `@MockitoBean AdminLectureOverviewService`。
+- 测试：新增 `AdminLectureOverviewServiceTest`（8 例：三态边界 4 例 + 含已结束/顺序 + 计数 + 字段映射 + 空列表）、`AdminLectureOverviewControllerTest`（4 例：200/空列表/403/401，越权用例断言 Service 未被调用）、`LectureMapperTest` 增 2 例（排序+计数、空表）；6 个既有 `@WebMvcTest(AdminController.class)` 切片各补 `@MockitoBean AdminLectureOverviewService`。
 - 验证：`mvn test` 44 个测试类 / 289 个用例全绿；`npm ci && npm run build` 成功（产物写入后端 `static/`）；`mvn clean package` BUILD SUCCESS（首次 `clean` 因 target 目录被占用失败，手动清理后重跑成功）。
+- 评审修复（patch）：容量调整成功后刷新总览；总览三入口切行时清空上一场 `resizeCapacity`/`auditAt`；加载失败时隐藏总览表格、加载中空表文案显示「加载中…」；本段用例数更正为 8。
+- 构建环境说明：本机无 Git Bash；WSL 执行 `./build.sh` 时第 1 步前端成功，第 2 步因 WSL 进程读不到 Windows `JAVA_HOME` 而失败，改用 Windows 原生 `mvn clean package` 等价完成（BUILD SUCCESS）。
 
 ## Spec Change Log
 
 ## Review Triage Log
+
+| # | 来源 | 位置 | 发现 | 判定 | 证据 / 处置 |
+|---|------|------|------|------|-------------|
+| 1 | blind-hunter | `AdminHome.vue` onResize | 容量调整成功后总览不刷新，与发布成功即刷新不一致 | low | 已确认：成功分支只写 `resizeResult`。patch：成功后 `await loadOverview()` |
+| 2 | blind-hunter | `AdminHome.vue` openResize/openAudit | 切到另一行时保留上一场 `resizeCapacity`/`auditAt`，可能误提交 | low | 已确认。patch：`openResize` 清空 `resizeCapacity`，`openAudit` 清空 `auditAt` |
+| 3 | blind-hunter | `AdminHome.vue` loadOverview | 三条加载路径无请求序号，旧响应可能覆盖新数据 | low | 已确认真实但需并发/连点才触发；修法需新增请求序号状态。defer（见 deferred-work） |
+| 4 | blind-hunter | `AdminHome.vue` 总览错误态 | 加载失败时表格仍显示「暂无讲座」，与错误文案矛盾；失败丢弃旧数据 | low | 已确认。patch：错误时隐藏表格，加载中空表文案显示「加载中…」；保留清空旧数据的既有取舍 |
+| 5 | blind-hunter | `AdminHome.vue` onSubmit | `body.data.id` 无空值兜底，缺失时被误报为「发布失败」 | false | `LectureService.create` 仅在 insert 成功后返回带自增 id 的 `Lecture`，失败抛异常；不存在 200 + null data 的路径 |
+| 6 | blind-hunter | `AdminLectureOverviewService.deriveStatus` | 三态口径复制自 `LectureService`，缺一致性护栏 | false | spec Design Notes 已明确接受复制以避免改 `LectureService`（约束禁止）；当前口径一致，未证明漂移 |
+| 7 | blind-hunter | `LectureMapper.xml findAllWithCounts` | `ORDER BY start_at DESC` 无索引、结果无 LIMIT | false | 不分页是用户明确排除的范围；课程规模下无界全表可接受；改索引需动 `V1__schema.sql`（冻结）；`idx_*_lecture_id` 论断仅针对两条 COUNT，成立 |
+| 8 | blind-hunter | `README.md` | 未补 4.1 验收路径，测试数 275 已过期 | low | 已确认 README 需同步，但用户本轮明确限定只改 4.1 代码文件，文档更新超出范围。defer（见 deferred-work） |
+| 9 | blind-hunter | `traceability.md` | 未登记 4.1 作为 FR-11/12/13 的管理端入口 | low | 同 #8：追溯表更新超出本轮显式文件范围。defer（见 deferred-work） |
+| 10 | blind-hunter | 故事卡 4.1 | 故事卡 status 仍为 draft，与 sprint-status 未双写 | low | 项目 AI-1 要求双写。patch：故事卡随状态提交同步为 review/done |
+| 11 | blind-hunter | 评审 diff | 状态变更与实现混在同一批改动 | false | git 历史已分开：a450a77（in-progress）、bd32ee0（实现）、035bb31（review） |
+| 12 | blind-hunter | spec Implementation Notes | 写 ServiceTest「7 例」，实际 8 例 | low | 已确认。patch：Implementation Notes 更正为 8 例 |
+| 13 | blind-hunter | `AdminLectureOverviewItem.status` | 仅中文字面量，无稳定英文码 | false | AC1 明确要求「已发布/已开始/已结束」；新增英文字段超出已批准契约 |
+| 14 | blind-hunter | 总览表格 | 缺「余量」派生列 | false | 已批准字段清单无 remaining 列；增加即 scope creep |
+| 15 | blind-hunter | spec 流程章节 | Spec Change Log / Review Triage Log 为空 | false | Review Triage Log 本次评审已填充；Spec Change Log 仅在 bad_spec 回环时写入，当前为空正确 |
+| 16 | edge-case-hunter | `AdminHome.vue` onSubmit | 200 但 data 缺失时 TypeError 被吞为「发布失败」 | false | 同 #5，后端不存在该响应路径 |
+| 17 | edge-case-hunter | `AdminHome.vue` loadOverview | 并发加载旧响应覆盖新列表 | low | 同 #3。defer |
+| 18 | edge-case-hunter | `AdminHome.vue` openResize/openAudit | 上一场请求未返回即切行，旧结果回填到新讲座表单 | low | 已确认：resize/audit 原本就无请求序号；修法为新增状态。defer（见 deferred-work） |
+| 19 | edge-case-hunter | `AdminHome.vue` openResize | 切换行保留上一场 `resizeCapacity` | low | 同 #2。patch |
+| 20 | edge-case-hunter | `AdminHome.vue` 总览空态 | 加载中/失败时同时显示「暂无讲座」 | low | 同 #4。patch |
+| 21 | edge-case-hunter | spec Implementation Notes | 用例计数 7 与代码 8 不符 | low | 同 #12。patch |
+| 22 | verification-gap | `AdminHome.vue` 总览与入口 | 前端交互无自动化验证，`npm run build` 无法发现 tab/id/提示回归 | medium | 验证缺口评审已确认仓库无前端测试框架（D-010，spec 禁止引入）；维持手工验收并登记。defer（见 deferred-work） |
 
 ## Design Notes
 

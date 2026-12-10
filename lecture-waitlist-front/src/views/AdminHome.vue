@@ -93,9 +93,10 @@
           <div class="publish-error" role="alert">{{ overviewError }}</div>
 
           <el-table
+            v-if="!overviewError"
             :data="overviewItems"
             class="overview-table"
-            empty-text="暂无讲座"
+            :empty-text="overviewLoading ? '加载中…' : '暂无讲座'"
           >
             <el-table-column prop="id" label="讲座 id" width="90" />
             <el-table-column label="标题" min-width="160">
@@ -559,6 +560,7 @@ watch([resizeLectureId, resizeCapacity], () => {
 // 4-1 总览行入口：切到对应 tab、预填该讲座 id，并清空该 tab 上次的结果与错误。
 function openResize(id: number) {
   resizeLectureId.value = id
+  resizeCapacity.value = undefined
   resizeResult.value = null
   resizeError.value = ''
   activeTab.value = 'resize'
@@ -566,6 +568,7 @@ function openResize(id: number) {
 
 function openAudit(id: number) {
   auditLectureId.value = id
+  auditAt.value = null
   auditResult.value = null
   auditError.value = ''
   activeTab.value = 'audit'
@@ -804,6 +807,8 @@ async function onResize() {
     })
     resizeResult.value = body.data
     ElMessage.success('容量调整成功')
+    // 4-1：容量调整会改变报名/候补/容量，刷新总览保持与后端口径一致。
+    await loadOverview()
   } catch (e) {
     resizeResult.value = null
     resizeError.value = e instanceof ApiError ? e.message : '调整失败，请稍后重试'
