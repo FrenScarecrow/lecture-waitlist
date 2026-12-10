@@ -17,6 +17,8 @@ inputDocuments:
 - **技术栈**：Vue 3 + Spring Boot 4 + MyBatis + MySQL 8.0+（开发 8.0.19 / 目标 8.4 LTS） + Java 21（ADR-001…ADR-003）。
 - **输出结构**：本文件为索引（需求清单、覆盖图、史诗列表）；每条故事一个独立文件，见 `stories/` 目录。
 
+另设「史诗四 交付后修订」，承载最终验收后新增的管理端入口故事 4.1（不计入原 12 条业务故事）。
+
 ## Requirements Inventory
 
 ### Functional Requirements
@@ -86,6 +88,8 @@ inputDocuments:
 | FR-13 | 3.2 | 报名名单导出 |
 | FR-14 | 3.3 | 关键操作日志 |
 
+注：故事 4.1 为 FR-11/12/13 提供管理端入口，不新增 FR，原 14 条覆盖不变。
+
 **NFR 覆盖**：
 
 - NFR-1（并发不超卖/不双占）→ 故事 1.3、2.3、3.1（贯穿报名/补位/扩容的并发 AC）。
@@ -129,6 +133,12 @@ inputDocuments:
 - **3.1 容量调整**（FR-12）— `stories/3-1-capacity-adjustment.md`
 - **3.2 报名名单导出**（FR-13）— `stories/3-2-export-csv.md`
 - **3.3 关键操作日志**（FR-14）— `stories/3-3-audit-log.md`
+
+### 史诗四：交付后修订
+
+用户成果：管理员无需外部渠道即可看到讲座 id，并从总览进入容量调整、候补顺序审计与名单导出。
+
+- **4.1 管理端讲座总览与操作入口**（作为 FR-11/FR-12/FR-13 的管理端入口，不新增 FR）— `stories/4-1-admin-lecture-overview.md`
 
 ## 实现说明（跨故事约束）
 
