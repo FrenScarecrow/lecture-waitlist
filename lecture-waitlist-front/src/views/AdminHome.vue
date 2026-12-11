@@ -114,17 +114,19 @@
             </el-table-column>
             <el-table-column prop="registeredCount" label="报名数" width="90" />
             <el-table-column prop="waitlistedCount" label="候补数" width="90" />
-            <el-table-column label="操作" min-width="230">
+            <el-table-column label="操作" min-width="280">
               <template #default="{ row }">
-                <el-button link type="primary" class="overview-action" @click="openResize(row.id)">
-                  容量调整
-                </el-button>
-                <el-button link type="primary" class="overview-action" @click="openAudit(row.id)">
-                  候补审计
-                </el-button>
-                <el-button link type="primary" class="overview-action" @click="openExport(row.id)">
-                  导出名单
-                </el-button>
+                <div class="overview-actions">
+                  <el-button link type="primary" class="overview-action" @click="openResize(row.id)">
+                    容量调整
+                  </el-button>
+                  <el-button link type="primary" class="overview-action" @click="openAudit(row.id)">
+                    候补审计
+                  </el-button>
+                  <el-button link type="primary" class="overview-action" @click="openExport(row.id)">
+                    导出名单
+                  </el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -962,8 +964,15 @@ async function onExport() {
   margin-top: 8px;
 }
 
-.overview-action {
-  margin-right: 8px;
+.overview-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.overview-actions .overview-action {
+  margin: 0;
 }
 
 .log-action-select {
