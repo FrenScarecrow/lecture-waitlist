@@ -11,3 +11,7 @@
 *.jar binary
 *.docx binary
 *.pptx binary
+
+# Windows 批处理必须使用 CRLF，否则 cmd.exe 会错行解析
+*.cmd text eol=crlf
+*.bat text eol=crlf
