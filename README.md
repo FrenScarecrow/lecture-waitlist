@@ -178,7 +178,7 @@ cd lecture-waitlist-backend && mvn test
 | 2601020045 李立健 | 组长 | 选题与范围裁剪、全部规划产物（简报 / PRD / 架构与 12 条 ADR / 20 条规则 / 史诗拆分）、支撑故事 0-1～0-3、故事 3-1～3-3、交付后修订 4.1、决策日志、实验 A、加分项 | `brief.md`、`prd.md`、`architecture.md`、`project-context.md`、7 份 spec、`decision-log.md`、`experiment-a.md`、`rule-compliance-check-report.md` |
 | 2601020022 冯奕哲 | 成员 | 故事 1-1 发布讲座、1-2 浏览列表与实时余量、1-3 报名讲座；演示（参与录制） | `spec-1-1`、`spec-1-2`、`spec-1-3`、发布 / 列表 / 报名接口、`LectureListControllerTest`、`RegistrationConcurrencyTest` |
 | 2601020020 蔡宇 | 成员 | 故事 1-4 取消报名、2-1 加入候补、2-2 取消触发补位；演示（参与录制） | `spec-1-4`、`spec-2-1`、`spec-2-2`、`LectureService` 的取消与补位路径、`JoinWaitlistControllerTest`、`CancelPromotionConcurrencyTest` |
-| 2601020019 方鹏 | 成员 | 故事 2-3 补位幂等、2-4 退出候补与截止清空、2-5 候补顺序审计；编写团队 README 文档（readme.docx） | `spec-2-3`、`spec-2-4`、`spec-2-5`、`PromotionIdempotencyServiceTest`、`WaitlistClearSchedulerTest`、`WaitlistAuditRoundTripTest` |
+| 2601020019 方鹏 | 成员 | 故事 2-3 补位幂等、2-4 退出候补与截止清空、2-5 候补顺序审计；编写团队 README 文档（readMe.docx） | `spec-2-3`、`spec-2-4`、`spec-2-5`、`PromotionIdempotencyServiceTest`、`WaitlistClearSchedulerTest`、`WaitlistAuditRoundTripTest` |
 
 **提交分布说明**：四人的工作以规划产物、各故事 spec 的评审处置（Review Triage Log）、实验记录与演示的形式留在仓库中；提交线只保留一条，是为了避免多分支合并冲突与工具配置不一致。`decision-log.md` 的 15 条决策记录的是人对智能体建议的取舍，不涉及人际分歧。
 
