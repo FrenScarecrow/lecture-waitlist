@@ -34,7 +34,7 @@ baseline_commit: 'd3684180345b4404a23617b186dd9c368cee3006'
 
 **Never:**
 
-- 不实现 3.1 容量调整（D-012），不写 `resize` 审计、不改 `lecture` 表。
+- 不实现 3.1 容量调整（D-010），不写 `resize` 审计、不改 `lecture` 表。
 - 不新增 Flyway 迁移、不做日志编辑/删除、不输出 `password_hash`。
 - 不改 2-5 候补顺序回放语义与 `WaitlistAuditService`。
 

@@ -101,7 +101,7 @@ baseline_commit: 0027368c7bfeba7f72123268d44b0a74b4ac5f03
 
 ## Review Triage Log
 
-- BH1/VG1 前端三态与时区逻辑无测试 — low：`StudentHome.vue` 的 availabilityLabel/Class 与 Asia/Shanghai 格式化无自动化覆盖，前端无测试框架；按 D-010「仅后端 JUnit、前端测试框架属范围外」，out-of-scope，defer。
+- BH1/VG1 前端三态与时区逻辑无测试 — low：`StudentHome.vue` 的 availabilityLabel/Class 与 Asia/Shanghai 格式化无自动化覆盖，前端无测试框架；按 D-008「仅后端 JUnit、前端测试框架属范围外」，out-of-scope，defer。
 - BH2/VG-other2 availabilityLabel/Class 重复派生逻辑 — low：label 与 class 各重算同一组 `now < regOpenAt`/`now ≥ regDeadline` 分支，可各自漂移；修复为抽取单一派生状态。
 - BH3 「报名未开始」标签缺日期 — low：`formatShanghaiTime` 只出 HH:mm，跨天报名开始会显示「09:00 开放」歧义；修复为用带日期的 `formatShanghai`。
 - BH4/VG-other1/EC2 前端用客户端时钟派生状态 — low：`Date.now()` 与后端 `Clock` 可能不一致；但单机部署前后端同机、且设计文档已注明「前端用本地时钟比较」，实际偏差可忽略；defer（修复需后端返回权威 now/状态，加 API 面）。

@@ -117,7 +117,7 @@ baseline_commit: b6bcba0a6775af592035493ed37a2c3557c56280
 - BH9/VG3 测试 `registration` schema 用 `DATETIME` 而非 `DATETIME(6)` — low：与既有的「测试 DDL 与 V1 漂移」同源，当前只整秒时间戳、无业务读回；defer。
 - EC4 报名成功后刷新失败被误报为「报名失败」— low：`loadLectures()` 抛错落入外层 catch；修复为刷新单独 try、失败不覆盖成功提示。
 - EC5 单个 `registeringId` 被首次完成清空、并发点击时第二按钮 loading 丢失 — low：少见且仅视觉，reject。
-- VG1 前端报名 UI 无自动化验证 — low：无前端测试框架，按 D-010 属范围外，defer。
+- VG1 前端报名 UI 无自动化验证 — low：无前端测试框架，按 D-008 属范围外，defer。
 
 ## Design Notes
 

@@ -109,7 +109,7 @@ baseline_commit: 79ef50e20cbc3008fb85227a271484b813c81487
 - BH10 取消「窗口 vs 存在」优先级未 pin — low：当前窗口优先（与报名一致），未报名+截止后返回 409 而非 404；补测试 pin 该优先级并在 I/O 矩阵注明。
 - BH11 取消测试只断言 `$.code` 不断言 `$.message` — low：具体文案断言脆弱、价值低，reject。
 - EC1 单 `cancellingId` 被首次完成清空 — low：并发点击少见且仅视觉，reject。
-- VG1/VG2 前端 `registered` 显示与取消交互无自动化测试 — low：无前端测试框架，按 D-010 属范围外，defer。
+- VG1/VG2 前端 `registered` 显示与取消交互无自动化测试 — low：无前端测试框架，按 D-008 属范围外，defer。
 
 ## Design Notes
 

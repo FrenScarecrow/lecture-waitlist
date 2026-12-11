@@ -6,7 +6,7 @@
 
 | 评分维度（分值） | 材料位置 | 看什么 |
 | --- | --- | --- |
-| 人机决策日志（25） | 根目录 `decision-log.md` | 17 条决策，其中否决 8 条、实质修改 7 条、接受偏离 1 条、选题 1 条；每条含触发、智能体的建议、你们的判断与依据、结果、事后验证，依据指向具体 FR / NFR / ADR |
+| 人机决策日志（25） | 根目录 `decision-log.md` | 15 条决策，其中否决 7 条、实质修改 7 条、接受偏离 1 条；每条含触发、建议、判断、结果、验证五项，依据指向具体 FR / NFR / ADR |
 | 规划产物的可追溯性（20） | 根目录 `traceability.md` | 14 条 FR 的 `FR → ADR → 故事 → spec → 测试` 索引；另含 FR-5、FR-12 的逐条验收标准映射，抽查任一条可在三十秒内走通 |
 | 实现与质量（20） | `lecture-waitlist-backend/`、`lecture-waitlist-front/`；本文档的「测试」「验收路径」两节 | 44 个测试类、289 个用例全绿；`retrospective.md §3.2` 是 NFR → 测试证据的对应表；每个故事的评审处置见 `spec-*.md` 的 Review Triage Log |
 | 工作拆分与敏捷执行（15） | `_bmad-output/planning-artifacts/epics/…/epics.md` 与 `stories/`；`_bmad-output/implementation-artifacts/sprint-status.yaml`；`retrospective.md §3.4、§3.5、§5` | 4 个规划史诗 + 1 个交付后修订史诗；15 个规划故事（12 业务 + 3 支撑）+ 1 条交付后修订故事；每条验收标准都能翻译成测试断言；原 48 次状态提交 + 交付后修订 5 次；§3.4 是「故事 → 提交 → 日期」的执行对照，§3.5 是复盘产出的四项改进项，§5 是交付后修订 |
@@ -180,7 +180,7 @@ cd lecture-waitlist-backend && mvn test
 | 2601020020 蔡宇 | 成员 | 故事 1-4 取消报名、2-1 加入候补、2-2 取消触发补位；演示（参与录制） | `spec-1-4`、`spec-2-1`、`spec-2-2`、`LectureService` 的取消与补位路径、`JoinWaitlistControllerTest`、`CancelPromotionConcurrencyTest` |
 | 2601020019 方鹏 | 成员 | 故事 2-3 补位幂等、2-4 退出候补与截止清空、2-5 候补顺序审计；编写团队 README 文档（readme.docx） | `spec-2-3`、`spec-2-4`、`spec-2-5`、`PromotionIdempotencyServiceTest`、`WaitlistClearSchedulerTest`、`WaitlistAuditRoundTripTest` |
 
-**提交分布说明**：四人的工作以规划产物、各故事 spec 的评审处置（Review Triage Log）、实验记录与演示的形式留在仓库中；提交线只保留一条，是为了避免多分支合并冲突与工具配置不一致。`decision-log.md` 的 17 条决策记录的是人对智能体建议的取舍，不涉及人际分歧。
+**提交分布说明**：四人的工作以规划产物、各故事 spec 的评审处置（Review Triage Log）、实验记录与演示的形式留在仓库中；提交线只保留一条，是为了避免多分支合并冲突与工具配置不一致。`decision-log.md` 的 15 条决策记录的是人对智能体建议的取舍，不涉及人际分歧。
 
 ## AI 使用声明
 
@@ -207,13 +207,13 @@ cd lecture-waitlist-backend && mvn test
 **人承担的工作**
 
 - 选题、范围裁剪、架构取舍与技术栈决策；
-- 对 AI 每条建议的采纳与否——共 17 条记录在 `decision-log.md`，其中否决 8 条；
+- 对 AI 每条建议的采纳与否——共 15 条记录在 `decision-log.md`，其中否决 7 条；
 - 需求与排期判断，例如 3.1 暂缓、实验 A 的分组设计；
 - 所有对外交付内容的最终确认与提交。
 
 **可核查的证据**
 
-- `decision-log.md`：17 条决策，每条包含触发、智能体的建议、你们的判断与依据、结果、事后验证五项；
+- `decision-log.md`：15 条决策，每条包含触发、建议、判断、结果、验证五项；
 - `_bmad-output/`：各阶段规划产物，以及每条故事的 spec 与评审 triage 记录；
 - `retrospective.md`：过程度量、实验 A 结论、实验 B 豁免说明与交付后修订（§5）；
 - 会话记录：Claude Code 存于 `~/.claude/projects`，Trae 存于客户端本地，作为决策日志的原始依据。

@@ -117,7 +117,7 @@ baseline_commit: c94bca342f53ddd9f1a9748da6044a568f649f67
 | B13 | spec 缺 I/O & Edge-Case Matrix、Review Triage Log 等章节 | false | 无实际不良后果；且修复需编辑本 spec，按规则拒绝 |
 | B14 | spec/sprint-status 状态与验证环境记录相互矛盾 | low | 属流程元数据；当前工作流正在推进状态，修复需编辑 spec/状态文件，按规则拒绝 |
 | B15 | README 仍称「登录鉴权在 0-2 实现」，未反映已交付功能 | low | README.md:61；由 0-2 之后的实现造成，非 0-1 变更缺陷 |
-| B16 | 前端无 `vue-tsc`/lint/test 脚本 | low | package.json 仅 dev/build/preview；D-010 已确立前端自动化测试在范围外，新增工具链超出直接修正 |
+| B16 | 前端无 `vue-tsc`/lint/test 脚本 | low | package.json 仅 dev/build/preview；D-008 已确立前端自动化测试在范围外，新增工具链超出直接修正 |
 | B17 | `package-lock.json` 的 resolved 全指向 npmmirror，无 `.npmrc` 说明 | low | 已核实 lockfile 第 24 行；当前环境构建成功，换源非直接修正 |
 | B18 | `ScaffoldSmokeTest` 硬编码 BCrypt 哈希，不读取 `V2__seed.sql` | low | 测试与 V2 当前一致；真正修复需解析 SQL/集成 DB，非直接修正 |
 | B19 | 无 Flyway 迁移本身的自动化验证（测试用 H2 schema） | low | 属实；补齐需 Testcontainers/真实 DB 基础设施，超出直接修正 |

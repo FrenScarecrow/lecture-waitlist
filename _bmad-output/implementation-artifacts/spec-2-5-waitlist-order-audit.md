@@ -125,7 +125,7 @@ baseline_commit: ac9bd81cde1211e9ecc889989a8ed55a03003f1c
 - BH21 后端覆盖缺口（坏 JSON/缺 id/重复 id/秒边界/非数字 id/+08:00 等）— low — 坏 JSON 与缺 id 并入 P1 补丁；其余属过度覆盖或框架默认行为。部分 patch。
 - BH22 管理端未展示回放的 `at` 与列标注 — low — AC 只要求 seq/学号/姓名/cohort/加入时间；补充展示属新增。拒绝。
 - BH23 前端接口字段非空声明与 null 渲染 — low — 后端 `sortTs`/`joinedAt` 对正常行非空；缺用户仅影响脏数据。拒绝。
-- BH24 前端时区换算两套机制、无往返验证 — low — 无前端测试框架（D-010）；`Intl` 与 UTC+8 换算对 Asia/Shanghai 一致。拒绝。
+- BH24 前端时区换算两套机制、无往返验证 — low — 无前端测试框架（D-008）；`Intl` 与 UTC+8 换算对 Asia/Shanghai 一致。拒绝。
 - BH25 时点选择可未来、分钟截断排除当前分钟内事件 — low — 留空即当前时刻，精确到秒由页面默认路径覆盖。拒绝。
 - BH26 改讲座 id 后旧结果仍显示 — low — 属实且会误导并列查询。patch：id/时点变化时清空结果。
 - BH27 架构文档仍以 seq/cohort/sort_ts 描述还原 — low — 与实现的「行 id 生命周期回放」不一致；修改规划文档超出本故事代码边界。defer。

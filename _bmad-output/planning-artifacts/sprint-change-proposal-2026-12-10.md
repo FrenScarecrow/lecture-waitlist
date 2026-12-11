@@ -16,8 +16,8 @@ revision: v3
 | 版本 | 日期 | 变更 | 依据 |
 | --- | --- | --- | --- |
 | v1 | 2026-12-10 | 新增故事 3.4，重开 Epic 3（`epic-3: done → in-progress`） | 初版提案 |
-| v2 | 2026-12-10 | 改为新建「史诗四 交付后修订」与故事 4.1；Epic 3 保持 `done`；补 D-017、`retrospective.md §5`、`traceability.md` 备注 | `f382444`（2026-12-05 13:34，epic-3→done、3-1 review→done）；`87deb4f`（2026-12-06 14:40，14 个故事 frontmatter→done，最终验收基线） |
-| v3 | 2026-12-10 | 删除 D-018；重写 D-017 为「建议被否决」；README 决策计数统一为 17；FR Coverage Map 改为表下加注；补基线说明 | 用户复核意见 |
+| v2 | 2026-12-10 | 改为新建「史诗四 交付后修订」与故事 4.1；Epic 3 保持 `done`；补 D-015、`retrospective.md §5`、`traceability.md` 备注 | `f382444`（2026-12-05 13:34，epic-3→done、3-1 review→done）；`87deb4f`（2026-12-06 14:40，14 个故事 frontmatter→done，最终验收基线） |
+| v3 | 2026-12-10 | 删除 D-018；重写 D-015 为「建议被否决」；README 决策计数统一为 17；FR Coverage Map 改为表下加注；补基线说明 | 用户复核意见 |
 
 ## 1. 问题摘要
 
@@ -85,7 +85,7 @@ revision: v3
 | 3.1 | PRD 无冲突：FR-11/FR-12/FR-13 的目标与 MVP 不变；按约束不修改 PRD。入口缺失属验收阶段发现的可用性缺陷，由 4.1（Epic 4）承载，不是需求变更。 | [x] Done |
 | 3.2 | 架构无冲突：故事 4.1 新增只读管理端接口，遵循 ADR-002 三层、ADR-008 鉴权、ADR-011 状态读时派生；无表结构、迁移、现有接口语义变更。 | [x] Done |
 | 3.3 | 无正式 UX 文档；`AdminHome.vue` 是事实上的管理端 UX。新增「讲座总览」tab 与三处入口，归入 4.1（Epic 4）实现范围。 | [!] Action-needed |
-| 3.4 | 需同步：`epics.md`、`sprint-status.yaml`、`README.md`、`decision-log.md`、`retrospective.md`、`traceability.md`；不编辑 `epic-3-context.md`，若 build 需要则新建 `epic-4-context.md`；无 CI/IaC/监控影响；新增后端测试，前端无自动化测试框架（D-010）。 | [!] Action-needed |
+| 3.4 | 需同步：`epics.md`、`sprint-status.yaml`、`README.md`、`decision-log.md`、`retrospective.md`、`traceability.md`；不编辑 `epic-3-context.md`，若 build 需要则新建 `epic-4-context.md`；无 CI/IaC/监控影响；新增后端测试，前端无自动化测试框架（D-008）。 | [!] Action-needed |
 
 ### Section 4 — Path Forward Evaluation
 
@@ -141,7 +141,7 @@ revision: v3
 | `sprint-status.yaml` | `epic-3: done` 保持不变；新增 `epic-4: in-progress` 与 `4-1-admin-lecture-overview: backlog` | 批准后更新 |
 | `epic-3-context.md` | 不编辑；若 build 需要则新建 `epic-4-context.md` | 按需新建 |
 | `README.md` | 验收路径说明总览入口；按增量口径更新史诗/故事/规格/决策计数与测试数 | 实现后更新 |
-| `decision-log.md` | 补 D-017（新建 Epic 4 而非重开 Epic 3） | 批准后更新 |
+| `decision-log.md` | 补 D-015（新建 Epic 4 而非重开 Epic 3） | 批准后更新 |
 | `retrospective.md` | 补 §5「交付后修订」 | 批准后更新 |
 | `traceability.md` | 加交付后修订备注，把 4.1 指到 FR-11/12/13 | 批准后更新 |
 | 测试 | 新增后端服务/控制器/mapper 用例；新控制器测试 mock AdminController 的五个依赖；既有 `@WebMvcTest(AdminController)` 补新 mock | 4.1 内完成 |
@@ -209,7 +209,7 @@ status: backlog
 4. 发布讲座成功后，前端使用 `POST /api/admin/lectures` 返回的 `data.id`：成功提示显示「发布成功，讲座 id：N」，并刷新总览；不得丢弃该 id。
 5. 总览接口仅管理员可用：学生 403 `FORBIDDEN`、匿名 401 `UNAUTHORIZED`；统一 `{code,message,data}` envelope；只读查询不加事务/锁（规则 2）。
 6. 不新增 Flyway 迁移、不改表结构、不改 `LectureService`、不改 `GET /api/lectures` 与 `/api/admin/lectures/{id}/**` 的既有语义；计数由 `COUNT(*)` 读时派生（规则 6），报名/候补表已有的 `idx_*_lecture_id` 足以支撑。
-7. 后端测试覆盖：状态三态与边界（固定 `Clock`）、已结束讲座可见、报名/候补计数、排序、403/401；`mvn test` 全绿、`npm run build` 通过。前端按 D-010 无自动化测试框架，由 README 验收路径手工覆盖。
+7. 后端测试覆盖：状态三态与边界（固定 `Clock`）、已结束讲座可见、报名/候补计数、排序、403/401；`mvn test` 全绿、`npm run build` 通过。前端按 D-008 无自动化测试框架，由 README 验收路径手工覆盖。
 8. 既有冻结证据无改动：Epic 3 的 3.1/3.2/3.3 故事卡与 spec、`experiment-a.md`、`experiment-a-y-review.md`、PRD、architecture/ADR、`V1__schema.sql` 均不被本故事修改。
 
 ## Boundaries & Constraints
@@ -353,9 +353,9 @@ status: backlog
 
 **文件**：`decision-log.md`
 
-新增 1 条决策（原 16 条 + D-017 = 17 条）：
+新增 1 条决策（原 16 条 + D-015 = 17 条）：
 
-## D-017  2026-12-10  新建 Epic 4，不重开 Epic 3
+## D-015  2026-12-10  新建 Epic 4，不重开 Epic 3
 
 触发  2026-12-10 管理端最终验收发现容量调整、候补顺序审计、报名名单导出三个
       tab 都要求手工输入讲座 id，而管理员在 UI 任何位置都看不到该 id
@@ -379,7 +379,7 @@ status: backlog
 - §3.1 的 15 个故事、42 个测试类、275 个测试方法、48 次状态提交为 2026-12-06 基线；交付后修订后的数字见本节。
 - Epic 3 的验收结论不变：`f382444` 与 `87deb4f` 的记录保持有效；不重开 Epic 3。
 - 实验 A 证据未动：`experiment-a.md`、`experiment-a-y-review.md`、3.1 的 11 条 AC 与 spec-3.1 的 23 条 Review Triage Log 均不变。
-- 交付后修订新增 Epic 4 与故事 4.1，依据 D-017。
+- 交付后修订新增 Epic 4 与故事 4.1，依据 D-015。
 
 ### 5.9 `traceability.md` 补充提案
 
@@ -425,7 +425,7 @@ status: backlog
 3. 创建故事文件 `stories/4-1-admin-lecture-overview.md`（内容取 §5.1）。
 4. 由 build 流程创建 `spec-4-1-admin-lecture-overview.md` 并实现：后端只读接口 → 前端总览 tab → 发布成功保留 id → 测试 → 文档。
 5. `mvn test` 全绿、`npm run build` 通过；按 README 验收路径手工验证管理端入口。
-6. 更新 `sprint-status.yaml` 至 `review`/`done`；4.1 done 后 epic-4 置 done；故事文件 frontmatter 与 sprint-status 双写（AI-1）；补 decision-log D-017、retrospective §5、traceability 备注；按实测同步 README 计数。
+6. 更新 `sprint-status.yaml` 至 `review`/`done`；4.1 done 后 epic-4 置 done；故事文件 frontmatter 与 sprint-status 双写（AI-1）；补 decision-log D-015、retrospective §5、traceability 备注；按实测同步 README 计数。
 
 ### 6.4 成功标准
 

@@ -113,7 +113,7 @@ baseline_commit: '77a42656ac096a6c3de3dad3f121dd5d147ae0b7'
 | 19 | blind-hunter | `sprint-status.yaml` 约束 6 | 约束 6 与 2-4 已 done 矛盾 | false | 该约束为用户在 3.1 暂缓时明确要求写入，状态已知，非本故事引入 |
 | 20 | blind-hunter | `sprint-status.yaml` 3-2 | 仍为 in-progress，应为 review | false | step-05 会按 sync-sprint-status 更新为 review；评审时点尚未执行 |
 | 21 | blind-hunter | spec Verification 测试数 | 205/233/254 三个数字矛盾 | false | `mvn test` 实测 233；254 含 `@TestConfiguration` 计数；205 为计划时预期；且规则禁止通过改 spec 修复 |
-| 22 | verification-gap | `AdminHome.vue` 导出流程 | 前端导出流程无自动化验证 | medium | 仓库无前端测试框架，deferred-work D-010 已定范围外；defer 新条目 |
+| 22 | verification-gap | `AdminHome.vue` 导出流程 | 前端导出流程无自动化验证 | medium | 仓库无前端测试框架，deferred-work D-008 已定范围外；defer 新条目 |
 | 23 | edge-case-hunter | `AdminHome.vue` 下载释放 | `revokeObjectURL` 同步释放 | low | 与 #14 同根因；patch 合并 |
 | 24 | blind-hunter | `deferred-work.md` H2 schema 条目 | 漂移消费者清单未含新增测试类 | low | 本次新增 `RegistrationExportServiceTest` 使用手写 schema；patch 补类名 |
 | 25 | blind-hunter | `RegistrationExportService.sanitize` | 前导空格 + `=` 可能绕过 | low | 与 #4 同根因；未证明 Excel 会把前导空格当公式。defer |

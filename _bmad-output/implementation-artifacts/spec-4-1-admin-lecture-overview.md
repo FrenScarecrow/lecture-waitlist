@@ -119,7 +119,7 @@ baseline_commit: 'f7919350f49fe53f9e4325ab1f09da9e2e181be2'
 | 19 | edge-case-hunter | `AdminHome.vue` openResize | 切换行保留上一场 `resizeCapacity` | low | 同 #2。patch |
 | 20 | edge-case-hunter | `AdminHome.vue` 总览空态 | 加载中/失败时同时显示「暂无讲座」 | low | 同 #4。patch |
 | 21 | edge-case-hunter | spec Implementation Notes | 用例计数 7 与代码 8 不符 | low | 同 #12。patch |
-| 22 | verification-gap | `AdminHome.vue` 总览与入口 | 前端交互无自动化验证，`npm run build` 无法发现 tab/id/提示回归 | medium | 验证缺口评审已确认仓库无前端测试框架（D-010，spec 禁止引入）；维持手工验收并登记。defer（见 deferred-work） |
+| 22 | verification-gap | `AdminHome.vue` 总览与入口 | 前端交互无自动化验证，`npm run build` 无法发现 tab/id/提示回归 | medium | 验证缺口评审已确认仓库无前端测试框架（D-008，spec 禁止引入）；维持手工验收并登记。defer（见 deferred-work） |
 | 23 | 手工验收 | `AdminHome.vue` 总览「操作」列 | 手工验收发现操作列三个按钮折行 | low | 已确认。patch：flex + gap 12 + nowrap + 列宽 280 |
 
 ## Design Notes

@@ -67,14 +67,14 @@
 | 8 | 扩容补位复用唯一入口 `promoteOne()` | 代码：`LectureService#resizeCapacity` 循环调用 `promoteOne`（`LectureService.java:318`）；评审记录见 spec-3-1 的 Review Triage Log 第 5、19 条 |
 | 9 | 补位者收到站内通知（同事务） | `CapacityAdjustmentServiceTest#shrinkMovesLatestRegistrationsToFront`（断言通知行数与文案） |
 | 10 | 固定 `Clock` 到开始前 61 / 59 分钟分别成功与拒绝 | `#resizeWithinWindowBoundarySucceeds`、`#resizeAfterCapacityWindowReturns409WithoutChanges` |
-| 11 | `sort_ts` 读 `first_entered_at`，不查 `audit_log` | `CapacityAdjustmentServiceTest#shrinkMovesLatestRegistrationsToFront`；取舍见 decision-log D-005 |
+| 11 | `sort_ts` 读 `first_entered_at`，不查 `audit_log` | `CapacityAdjustmentServiceTest#shrinkMovesLatestRegistrationsToFront`；取舍见 decision-log D-004 |
 
 ## 四、已知断点与口径说明
 
-1. **ADR-012 是追溯补录的。** 报名名单导出的两项实质取舍（近似快照、CSV 公式注入防护）在 2026-12-04 的 3-2 规格评审中已经确定，记录在 decision-log D-013 与 spec-3-2 的 Design Notes；ADR-012 于 2026-12-06 补写进 architecture.md，用词与决策内容未变，故它在 Git 历史中的出现晚于故事实现。补录解决的是「FR-13 在 architecture.md 中没有落点」这一断点，不改变任何代码。
+1. **ADR-012 是追溯补录的。** 报名名单导出的两项实质取舍（近似快照、CSV 公式注入防护）在 2026-12-04 的 3-2 规格评审中已经确定，记录在 decision-log D-011 与 spec-3-2 的 Design Notes；ADR-012 于 2026-12-06 补写进 architecture.md，用词与决策内容未变，故它在 Git 历史中的出现晚于故事实现。补录解决的是「FR-13 在 architecture.md 中没有落点」这一断点，不改变任何代码。
 2. **实现方式型 AC 用「代码 + 并发用例」共同证明。** 例如 FR-5 的 AC5、FR-12 的 AC7 断言的是「锁是事务第一条语句」，无法用黑盒用例直接观察，只能用并发用例的「恰好 1 行」间接证明。这一点在 spec 的 Design Notes 中已说明。
-3. **测试运行在 H2（MODE=MySQL）而非真实 MySQL InnoDB。** 该偏离的取舍与代价见 decision-log D-016 与 `deferred-work.md`：行锁语义在 H2 上有近似，真实 InnoDB 的端到端并发未验证。
-4. **前端无自动化测试。** 前端交互由手工验收覆盖，属已登记的取舍（D-010、deferred-work 的 VG1 项），不是遗漏。
+3. **测试运行在 H2（MODE=MySQL）而非真实 MySQL InnoDB。** 该偏离的取舍与代价见 decision-log D-014 与 `deferred-work.md`：行锁语义在 H2 上有近似，真实 InnoDB 的端到端并发未验证。
+4. **前端无自动化测试。** 前端交互由手工验收覆盖，属已登记的取舍（D-008、deferred-work 的 VG1 项），不是遗漏。
 5. **会话记录不入库。** Claude Code 的会话存于 `~/.claude/projects`，Trae 存于客户端本地，作为 decision-log 的原始依据而非仓库产物（见 README「AI 使用声明」）。
 6. **交付后修订 4.1 不新增 FR。** 4.1 作为 FR-11（候补顺序审计）、FR-12（容量调整）、FR-13（报名名单导出）的管理端入口，展示全部讲座（含已结束）与 id，并预填三个操作 tab；原 14 条 FR 的覆盖关系不变。实现见 `spec-4-1`，测试见 `AdminLectureOverviewControllerTest`、`AdminLectureOverviewServiceTest` 与 `LectureMapperTest`。
 

@@ -119,14 +119,14 @@ baseline_commit: bf3dd145ef72b6d4215b5e1a5b6171fac334b2fb
 - BH6 Controller 校验分支覆盖不全 — low：@Size 超长、capacity/start/end 为 null、空白标题未测；补少量断言覆盖 `@NotNull` 与超长分支。
 - BH7 Controller 缺边界「通过」用例 — low：capacity=1、报名窗口恰好 30min、regOpen 恰晚于 now、endAt 恰晚于 startAt 未测，`isAfter` 的 off-by-one 会漏过；补边界通过用例。
 - BH8 200 用例只断言 `$.data.title` — low：id 回填、regDeadline/createdAt 值、Instant 序列化格式未断言；补全响应契约断言。
-- BH9 前端表单校验仅视觉、无 el-form rules/disabled-date — low：客户端无校验但服务端 422 已兜底回显字段错误；客户端校验属 UX 打磨、超出本故事 AC（D-006 最小 UI），拒绝。
+- BH9 前端表单校验仅视觉、无 el-form rules/disabled-date — low：客户端无校验但服务端 422 已兜底回显字段错误；客户端校验属 UX 打磨、超出本故事 AC（最小 UI 范围），拒绝。
 - BH10/VG1 测试 DDL 与 V1 迁移漂移 — low：`lecturemapper-schema.sql` 手写副本省略 `idx_lecture_reg_deadline`/ENGINE/CHARSET/COMMENT，`@MybatisTest` 关 Flyway，INSERT 未对真实 V1 DDL 验证；列映射忠实但 V1 列变更会漏检。修复需 Testcontainers/真实 MySQL（本机无 Docker，V1 的 ENGINE/CHARSET/COMMENT 亦非 H2 支持），defer。
-- VG2 前端→后端契约无测试锁定 — low：前端无测试框架，`AdminHome.vue` 实际 POST 体无断言；按 D-010「仅后端 JUnit、前端测试框架属范围外」，out-of-scope，defer。
+- VG2 前端→后端契约无测试锁定 — low：前端无测试框架，`AdminHome.vue` 实际 POST 体无断言；按 D-008「仅后端 JUnit、前端测试框架属范围外」，out-of-scope，defer。
 - BH11/VG-other UTC 处理器仅 H2 验证、依赖驱动尊重 Calendar — low：真实 MySQL 未跑端到端（本机无 DB），JVM TZ=UTC 下测试无法区分自定义 handler 与内置；已记于 Implementation Notes 残余风险，defer（环境限制）。
 
 ## Design Notes
 
-- **`reg_deadline` 派生而非输入**（D-002 已裁决）：报名截止恒等于开始前 30 分钟，手填只会产生一种无效输入，故表单只读展示、后端计算写入。
+- **`reg_deadline` 派生而非输入**（D-001 已裁决）：报名截止恒等于开始前 30 分钟，手填只会产生一种无效输入，故表单只读展示、后端计算写入。
 - **UTC 边界**：`created_at`/`reg_deadline` 在 UTC 下计算（`Clock.systemUTC()`）；前端 `el-date-picker` 收集本地时间，序列化时转 UTC ISO-8601 提交，后端按 UTC 解析入库。比较一律 UTC，展示层转 Asia/Shanghai。
 - **状态读时派生**（ADR-011）：`lecture` 无 `status` 列，发布后即「已发布」（`now < start_at`），列表故事 1-2 据此过滤「未结束」讲座。
 

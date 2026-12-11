@@ -6,7 +6,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-1-publish-lecture.md`
   summary: 为 `AdminHome.vue` 的发布表单补前端组件/端到端测试，锁定实际 POST 体（时间序列化、可选字段 null 折叠）。
-  evidence: D-010 已确立「仅后端 JUnit，前端测试框架属范围外」，故本次不引入 vitest/Playwright；后端 `LectureControllerTest` 只锁定后端解析器、未锁定前端序列化器。
+  evidence: D-008 已确立「仅后端 JUnit，前端测试框架属范围外」，故本次不引入 vitest/Playwright；后端 `LectureControllerTest` 只锁定后端解析器、未锁定前端序列化器。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-1-publish-lecture.md`
   summary: 对真实 MySQL 跑一次端到端验证，确认 `UtcInstantTypeHandler` 的 DATETIME UTC 落库与回读。
@@ -14,7 +14,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-browse-list-availability.md`
   summary: 为 `StudentHome.vue` 的三态展示与 Asia/Shanghai 时区转换补前端组件测试。
-  evidence: D-010 已确立「仅后端 JUnit、前端测试框架属范围外」，本次不引入 vitest/Playwright；前端三态逻辑（availabilityLabel/Class）目前无自动化覆盖。
+  evidence: D-008 已确立「仅后端 JUnit、前端测试框架属范围外」，本次不引入 vitest/Playwright；前端三态逻辑（availabilityLabel/Class）目前无自动化覆盖。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-browse-list-availability.md`
   summary: 列表报名状态由前端 `Date.now()` 派生，改为后端返回权威 `now`（或派生态）以避免客户端时钟偏差。
@@ -34,7 +34,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-register-lecture.md`
   summary: 为 `StudentHome.vue` 报名按钮/门禁/刷新补前端组件测试。
-  evidence: 前端无测试框架，D-010 已确立「仅后端 JUnit、前端测试框架属范围外」；报名 UI 交互目前无自动化覆盖。
+  evidence: 前端无测试框架，D-008 已确立「仅后端 JUnit、前端测试框架属范围外」；报名 UI 交互目前无自动化覆盖。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
   summary: 补取消报名并发测试（两个并发取消同一报名 → 一个 200、一个 404，取消 vs 报名竞态）。
@@ -42,7 +42,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
   summary: 为 `StudentHome.vue` 的 `registered` 显示与取消报名交互补前端组件测试。
-  evidence: 无前端测试框架，D-010 已确立范围外；「报名/取消报名」切换与「已报名」状态目前无自动化覆盖。
+  evidence: 无前端测试框架，D-008 已确立范围外；「报名/取消报名」切换与「已报名」状态目前无自动化覆盖。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-cancel-registration.md`
   summary: 取消按钮/报名按钮的可用状态改为后端权威时间，避免前端 `Date.now()` 偏差。
@@ -163,7 +163,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-export-csv.md`
   summary: 为 `AdminHome.vue` 的报名名单导出交互补自动化测试。
-  evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-010 已确立范围外；缺失时若误删 `if (!res.ok)` 分支，会把错误 JSON 当 CSV 下载且 `npm run build` 仍通过。
+  evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-008 已确立范围外；缺失时若误删 `if (!res.ok)` 分支，会把错误 JSON 当 CSV 下载且 `npm run build` 仍通过。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-audit-log.md`
   summary: 前端 `npm run build` 仅执行 `vite build`，不运行 `vue-tsc --noEmit`，TypeScript 类型错误不会阻断构建。
@@ -179,4 +179,4 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-admin-lecture-overview.md`
   summary: 为 `AdminHome.vue` 的讲座总览加载、三入口切 tab/预填、发布成功回显 id 补自动化测试。
-  evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-010 与 spec 均禁止引入；缺失时把 `openAudit` 的 tab 写错或删除 `await loadOverview()`，`npm run build` 仍会通过。
+  evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-008 与 spec 均禁止引入；缺失时把 `openAudit` 的 tab 写错或删除 `await loadOverview()`，`npm run build` 仍会通过。

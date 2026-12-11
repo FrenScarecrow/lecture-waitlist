@@ -24,7 +24,7 @@ status: done
 4. 发布讲座成功后，前端使用 `POST /api/admin/lectures` 返回的 `data.id`：成功提示显示「发布成功，讲座 id：N」，并刷新总览；不得丢弃该 id。
 5. 总览接口仅管理员可用：学生 403 `FORBIDDEN`、匿名 401 `UNAUTHORIZED`；统一 `{code,message,data}` envelope；只读查询不加事务/锁（规则 2）。
 6. 不新增 Flyway 迁移、不改表结构、不改 `LectureService`、不改 `GET /api/lectures` 与 `/api/admin/lectures/{id}/**` 的既有语义；计数由 `COUNT(*)` 读时派生（规则 6），报名/候补表已有的 `idx_*_lecture_id` 足以支撑。
-7. 后端测试覆盖：状态三态与边界（固定 `Clock`）、已结束讲座可见、报名/候补计数、排序、403/401；`mvn test` 全绿、`npm run build` 通过。前端按 D-010 无自动化测试框架，由 README 验收路径手工覆盖。
+7. 后端测试覆盖：状态三态与边界（固定 `Clock`）、已结束讲座可见、报名/候补计数、排序、403/401；`mvn test` 全绿、`npm run build` 通过。前端按 D-008 无自动化测试框架，由 README 验收路径手工覆盖。
 8. 既有冻结证据无改动：Epic 3 的 3.1/3.2/3.3 故事卡与 spec、`experiment-a.md`、`experiment-a-y-review.md`、PRD、architecture/ADR、`V1__schema.sql` 均不被本故事修改。
 
 ## Boundaries & Constraints

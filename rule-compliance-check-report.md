@@ -22,7 +22,7 @@
 
 | 规则 | 判定 | 证据 | 说明 |
 | --- | --- | --- | --- |
-| 19 | 违反（成立） | `CapacityAdjustmentServiceTest` 等，`src/test/resources/*-schema.sql` | 测试库为 H2 手写 schema，未按规则使用 Testcontainers 或本地独立测试库；已知偏离 D-016 |
+| 19 | 违反（成立） | `CapacityAdjustmentServiceTest` 等，`src/test/resources/*-schema.sql` | 测试库为 H2 手写 schema，未按规则使用 Testcontainers 或本地独立测试库；已知偏离 D-014 |
 | 8 | 违反（误报） | `LectureService#resizeCapacity` | 缩容插入候补行未捕获 `DuplicateKeyException`，但全局处理器映射为 409 `DUPLICATE_KEY` 而非 500，未触犯规则 8 的核心禁令 |
 
 其余 15 条为符合或不适用，明细见复盘 §4.3。
@@ -42,7 +42,7 @@
 | 13 | 符合 | `RegistrationExportService` 的 `WAITLIST_ORDER` | 排序键 `cohort → sort_ts → id`，与规则 13 一致 |
 | 14 | 符合 | `AdminController` 类注释与 `SecurityConfig` | `/api/admin/**` 由 `hasRole(admin)` 门禁，学生访问 403 有测试 |
 | 15 | 符合 | `AdminHome.vue` | 前端经 `/api` 下载，未直连数据库、未跨域直连 |
-| 19 | 违反（成立） | `src/test/resources/*-schema.sql` | 新增两个测试类同样跑在 H2 手写 schema 上；既有偏离 D-016 |
+| 19 | 违反（成立） | `src/test/resources/*-schema.sql` | 新增两个测试类同样跑在 H2 手写 schema 上；既有偏离 D-014 |
 | 20 | 符合 | `build.sh` / `build.cmd` | 构建路径未变 |
 
 跳过 9 条：规则 3、4、5、6、9、10、16、17、18——diff 中无写事务、无状态迁移、无补位、无计数列、无迁移脚本、无通知审计写入、无定时任务。
@@ -63,7 +63,7 @@
 | 11 | 符合 | `pom.xml` | 未引入禁用依赖 |
 | 14 | 符合 | `AdminController#auditLogs` | `/api/admin/**` 管理员门禁 |
 | 15 | 符合 | `AdminHome.vue` | 经 `/api` 读取 |
-| 19 | 违反（成立） | `src/test/resources/*-schema.sql` | H2 手写 schema；既有偏离 D-016 |
+| 19 | 违反（成立） | `src/test/resources/*-schema.sql` | H2 手写 schema；既有偏离 D-014 |
 | 20 | 符合 | `build.sh` / `build.cmd` | 构建路径未变 |
 
 跳过 8 条：规则 3、5、9、12、13、16、17、18。
@@ -82,7 +82,7 @@
 | 13 | 符合 | `WaitlistMapper.xml` 的排序子句 | `cohort → sort_ts → id` |
 | 14 | 符合 | `StudentCenterController` 类注释与 `SecurityConfig` | `/api/student/**` 限定 `hasRole(student)`，管理员访问 403 有测试 |
 | 15 | 符合 | `StudentCenter.vue` | 经 `/api` 读取，时间转换在前端 |
-| 19 | 违反（成立） | `src/test/resources/*-schema.sql` | H2 手写 schema；既有偏离 D-016 |
+| 19 | 违反（成立） | `src/test/resources/*-schema.sql` | H2 手写 schema；既有偏离 D-014 |
 | 20 | 符合 | `build.sh` / `build.cmd` | 构建路径未变 |
 
 跳过 10 条：规则 3、4、5、6、7、9、10、16、17、18。
@@ -98,7 +98,7 @@
 | 误报 | 1 条 |
 | 复核未发现漏报 | 0 条 |
 
-5 条成立中有 4 条是同一个已知偏离——规则 19 的测试库选择（H2 手写 schema，D-016 已登记取舍）。真正由工作流**新发现**的只有 1 条：0-3 的 `StudentCenterService.java:57` 在只读查询上加了 `@Transactional(readOnly = true)`，字面违反规则 2，风险低但有依据。该条已于 2026-12-06 处置，处置方式与理由见第五节。
+5 条成立中有 4 条是同一个已知偏离——规则 19 的测试库选择（H2 手写 schema，D-014 已登记取舍）。真正由工作流**新发现**的只有 1 条：0-3 的 `StudentCenterService.java:57` 在只读查询上加了 `@Transactional(readOnly = true)`，字面违反规则 2，风险低但有依据。该条已于 2026-12-06 处置，处置方式与理由见第五节。
 
 1 条误报在 3-1（规则 8）：工具看到未捕获 `DuplicateKeyException` 就判违反，没有读全局处理器，属于「只看 diff 不追调用链」的固有局限。
 
@@ -122,4 +122,4 @@
 
 ### 规则 19（维持不处置）
 
-维持 D-016 的取舍：评审机无 Docker、改连本地测试库需重写 41 个测试类的夹具，代价高于收益。该偏离已登记在 `deferred-work.md`，四次运行判定一致，不视为新问题。
+维持 D-014 的取舍：评审机无 Docker、改连本地测试库需重写 41 个测试类的夹具，代价高于收益。该偏离已登记在 `deferred-work.md`，四次运行判定一致，不视为新问题。
