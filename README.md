@@ -11,7 +11,7 @@
 | 实现与质量（20） | `lecture-waitlist-backend/`、`lecture-waitlist-front/`；本文档的「测试」「验收路径」两节 | 44 个测试类、289 个用例全绿；`retrospective.md §3.2` 是 NFR → 测试证据的对应表；每个故事的评审处置见 `spec-*.md` 的 Review Triage Log |
 | 工作拆分与敏捷执行（15） | `_bmad-output/planning-artifacts/epics/…/epics.md` 与 `stories/`；`_bmad-output/implementation-artifacts/sprint-status.yaml`；`retrospective.md §3.4、§3.5、§5` | 4 个规划史诗 + 1 个交付后修订史诗；15 个规划故事（12 业务 + 3 支撑）+ 1 条交付后修订故事；每条验收标准都能翻译成测试断言；原 48 次状态提交 + 交付后修订 5 次；§3.4 是「故事 → 提交 → 日期」的执行对照，§3.5 是复盘产出的四项改进项，§5 是交付后修订 |
 | 两个必做实验（15） | 根目录 `experiment-a.md`、`experiment-a-y-review.md`；`retrospective.md §1、§2` | 实验 A 的设计与控制变量、两组评审原文（X 23 条、Y 18 条）、六条局限；实验 B 的豁免说明在复盘第二节；4.1 交付后修订的变更控制见第五节 |
-| 演示与团队协作（5） | 本文档的「团队分工」一节；终期演示录屏 `演示视频/12月11日.mp4` | 四人的职责划分与对应产物；提交分布说明；演示内容 |
+| 演示与团队协作（5） | 本文档的「团队分工」一节；终期演示录屏 `演示视频/演示视频-压缩.mp4` | 四人的职责划分与对应产物；提交分布说明；演示内容 |
 | 加分项（≤5） | `.trae/skills/rule-compliance-check/SKILL.md`；根目录 `rule-compliance-check-report.md`；`retrospective.md §4` | 用 bmb 模块自定义的规则检查工作流，以及对 4 个提交、50 条判定的复核结果 |
 
 必交产物的完整路径：
@@ -184,7 +184,7 @@ cd lecture-waitlist-backend && mvn test
 
 ## 演示视频
 
-终期演示录屏：`演示视频/12月11日.mp4`（约 301 MB）。因超过 Git 单文件大小限制，视频不纳入 Git 提交，随仓库封存包或网盘单独提交；本文档与演示内容中的路径均指该文件。
+终期演示录屏：`演示视频/演示视频-压缩.mp4`（约 22 MB，1600×1000，时长 10 分 52 秒）。为便于评审机直接克隆，仓库内提交的是压缩版；原始 301 MB 录屏留在本地，不纳入 Git。
 
 ## AI 使用声明
 
