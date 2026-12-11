@@ -105,8 +105,8 @@ baseline_commit: 'f7919350f49fe53f9e4325ab1f09da9e2e181be2'
 | 5 | blind-hunter | `AdminHome.vue` onSubmit | `body.data.id` 无空值兜底，缺失时被误报为「发布失败」 | false | `LectureService.create` 仅在 insert 成功后返回带自增 id 的 `Lecture`，失败抛异常；不存在 200 + null data 的路径 |
 | 6 | blind-hunter | `AdminLectureOverviewService.deriveStatus` | 三态口径复制自 `LectureService`，缺一致性护栏 | false | spec Design Notes 已明确接受复制以避免改 `LectureService`（约束禁止）；当前口径一致，未证明漂移 |
 | 7 | blind-hunter | `LectureMapper.xml findAllWithCounts` | `ORDER BY start_at DESC` 无索引、结果无 LIMIT | false | 不分页是用户明确排除的范围；课程规模下无界全表可接受；改索引需动 `V1__schema.sql`（冻结）；`idx_*_lecture_id` 论断仅针对两条 COUNT，成立 |
-| 8 | blind-hunter | `README.md` | 未补 4.1 验收路径，测试数 275 已过期 | low | 已确认 README 需同步，但用户本轮明确限定只改 4.1 代码文件，文档更新超出范围。defer（见 deferred-work） |
-| 9 | blind-hunter | `traceability.md` | 未登记 4.1 作为 FR-11/12/13 的管理端入口 | low | 同 #8：追溯表更新超出本轮显式文件范围。defer（见 deferred-work） |
+| 8 | blind-hunter | `README.md` | 未补 4.1 验收路径，测试数 275 已过期 | low | 已确认。patch（2026-12-11 已补验收路径 3a，测试数改为 44 类 / 289 例） |
+| 9 | blind-hunter | `traceability.md` | 未登记 4.1 作为 FR-11/12/13 的管理端入口 | low | 已确认。patch（2026-12-11 已在 FR-11/12/13 行登记 4.1 并补说明） |
 | 10 | blind-hunter | 故事卡 4.1 | 故事卡 status 仍为 draft，与 sprint-status 未双写 | low | 项目 AI-1 要求双写。patch：故事卡随状态提交同步为 review/done |
 | 11 | blind-hunter | 评审 diff | 状态变更与实现混在同一批改动 | false | git 历史已分开：a450a77（in-progress）、bd32ee0（实现）、035bb31（review） |
 | 12 | blind-hunter | spec Implementation Notes | 写 ServiceTest「7 例」，实际 8 例 | low | 已确认。patch：Implementation Notes 更正为 8 例 |

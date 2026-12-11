@@ -20,9 +20,9 @@
 | FR-8 | 取消触发直接补位 | ADR-005、ADR-006、ADR-007、ADR-009 | 2-2 | spec-2-2 | CancelPromotionServiceTest(11)、CancelPromotionRollbackTest(1) | `CancelPromotionServiceTest#cancelWithWaitlistPromotesHeadAndWritesNotificationAndAudit` |
 | FR-9 | 补位幂等与重复触发防护 | ADR-004、ADR-006 | 2-3 | spec-2-3 | PromotionIdempotencyServiceTest(11)、PromotionAtomicConsumeTest(2)、CancelPromotionConcurrencyTest(4) | `PromotionIdempotencyServiceTest#duplicateTriggerOfSameSlotPromotesOnlyOnce` |
 | FR-10 | 退出候补与报名截止清空 | ADR-006、ADR-009、ADR-011 | 2-4 | spec-2-4 | LeaveWaitlistControllerTest(8)、LeaveWaitlistServiceTest(10)、WaitlistClearSchedulerTest(7)、WaitlistClearExpiredSkipTest(4)、LeaveAndClearRollbackTest(2) | `WaitlistClearSchedulerTest#schedulerClearsExpiredLecturesWithNotificationsAndAuditsButSkipsUnexpired` |
-| FR-11 | 候补顺序审计与可还原 | ADR-004、ADR-007 | 2-5 | spec-2-5 | WaitlistAuditControllerTest(7)、WaitlistAuditServiceTest(15)、WaitlistAuditRoundTripTest(5)、WaitlistMapperTest(12) | `WaitlistAuditServiceTest#reconstructsCurrentOrderByCohortThenSortTsThenRowId` |
-| FR-12 | 容量调整（扩容补位、缩容转入候补） | ADR-005、ADR-006、ADR-007、ADR-009 | 3-1 | spec-3-1 | CapacityAdjustmentControllerTest(8)、CapacityAdjustmentServiceTest(11)、CapacityAdjustmentConcurrencyTest(1) | `CapacityAdjustmentServiceTest#shrinkMovesLatestRegistrationsToFront` |
-| FR-13 | 报名名单导出（CSV） | ADR-012 | 3-2 | spec-3-2 | RegistrationExportControllerTest(6)、RegistrationExportServiceTest(8) | `RegistrationExportServiceTest#prefixesFormulaInjectionCharactersWithSingleQuote` |
+| FR-11 | 候补顺序审计与可还原 | ADR-004、ADR-007 | 2-5、4.1 | spec-2-5、spec-4-1 | WaitlistAuditControllerTest(7)、WaitlistAuditServiceTest(15)、WaitlistAuditRoundTripTest(5)、WaitlistMapperTest(12) | `WaitlistAuditServiceTest#reconstructsCurrentOrderByCohortThenSortTsThenRowId` |
+| FR-12 | 容量调整（扩容补位、缩容转入候补） | ADR-005、ADR-006、ADR-007、ADR-009 | 3-1、4.1 | spec-3-1、spec-4-1 | CapacityAdjustmentControllerTest(8)、CapacityAdjustmentServiceTest(11)、CapacityAdjustmentConcurrencyTest(1) | `CapacityAdjustmentServiceTest#shrinkMovesLatestRegistrationsToFront` |
+| FR-13 | 报名名单导出（CSV） | ADR-012 | 3-2、4.1 | spec-3-2、spec-4-1 | RegistrationExportControllerTest(6)、RegistrationExportServiceTest(8) | `RegistrationExportServiceTest#prefixesFormulaInjectionCharactersWithSingleQuote` |
 | FR-14 | 关键操作日志 | ADR-004 | 3-3 | spec-3-3 | AuditLogControllerTest(8)、AuditLogQueryServiceTest(8)、AuditLogMapperTest(3)、OperationAuditWriteTest(2)、OperationAuditRollbackTest(2) | `AuditLogQueryServiceTest#cursorReturnsOnlyOlderRowsAndNullWhenLastPage` |
 
 支撑故事 F-1（工程脚手架）不承载业务 FR，对应 ADR-001 / ADR-002 / ADR-003 / ADR-010，由 `ScaffoldSmokeTest`（3 个用例）与 README 的构建启动步骤覆盖。
@@ -76,6 +76,7 @@
 3. **测试运行在 H2（MODE=MySQL）而非真实 MySQL InnoDB。** 该偏离的取舍与代价见 decision-log D-016 与 `deferred-work.md`：行锁语义在 H2 上有近似，真实 InnoDB 的端到端并发未验证。
 4. **前端无自动化测试。** 前端交互由手工验收覆盖，属已登记的取舍（D-010、deferred-work 的 VG1 项），不是遗漏。
 5. **会话记录不入库。** Claude Code 的会话存于 `~/.claude/projects`，Trae 存于客户端本地，作为 decision-log 的原始依据而非仓库产物（见 README「AI 使用声明」）。
+6. **交付后修订 4.1 不新增 FR。** 4.1 作为 FR-11（候补顺序审计）、FR-12（容量调整）、FR-13（报名名单导出）的管理端入口，展示全部讲座（含已结束）与 id，并预填三个操作 tab；原 14 条 FR 的覆盖关系不变。实现见 `spec-4-1`，测试见 `AdminLectureOverviewControllerTest`、`AdminLectureOverviewServiceTest` 与 `LectureMapperTest`。
 
 ## 五、复核方式
 

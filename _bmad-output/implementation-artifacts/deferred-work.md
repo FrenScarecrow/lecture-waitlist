@@ -178,13 +178,5 @@
   evidence: `onResize`/`onAuditQuery` 只在按钮 loading 期间防重复点击，切行后旧请求仍会写 `resizeResult`/`auditResult`；属既有 tab 的预存在模式，修法需为两个流程各加序号丢弃。
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-admin-lecture-overview.md`
-  summary: `README.md` 未补「讲座总览 → 三个入口」验收步骤，测试计数仍为 275（当前 44 类 / 289 例）。
-  evidence: 故事 4.1 的 AC7 要求由 README 验收路径手工覆盖；本轮用户明确限定只改 4.1 代码文件，文档更新后置。
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-4-1-admin-lecture-overview.md`
-  summary: `traceability.md` 未登记 4.1 作为 FR-11/FR-12/FR-13 的管理端入口。
-  evidence: 追溯表故事列仍只有 2-5 / 3-1 / 3-2；4.1 不新增 FR，但作为三条 FR 的管理端入口应在追溯表可见，更新超出本轮显式文件范围。
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-4-1-admin-lecture-overview.md`
   summary: 为 `AdminHome.vue` 的讲座总览加载、三入口切 tab/预填、发布成功回显 id 补自动化测试。
   evidence: 仓库无前端测试框架（`package.json` 无 test 脚本），D-010 与 spec 均禁止引入；缺失时把 `openAudit` 的 tab 写错或删除 `await loadOverview()`，`npm run build` 仍会通过。
