@@ -11,7 +11,7 @@
 | 实现与质量（20） | `lecture-waitlist-backend/`、`lecture-waitlist-front/`；本文档的「测试」「验收路径」两节 | 44 个测试类、289 个用例全绿；`retrospective.md §3.2` 是 NFR → 测试证据的对应表；每个故事的评审处置见 `spec-*.md` 的 Review Triage Log |
 | 工作拆分与敏捷执行（15） | `_bmad-output/planning-artifacts/epics/…/epics.md` 与 `stories/`；`_bmad-output/implementation-artifacts/sprint-status.yaml`；`retrospective.md §3.4、§3.5、§5` | 4 个规划史诗 + 1 个交付后修订史诗；15 个规划故事（12 业务 + 3 支撑）+ 1 条交付后修订故事；每条验收标准都能翻译成测试断言；原 48 次状态提交 + 交付后修订 5 次；§3.4 是「故事 → 提交 → 日期」的执行对照，§3.5 是复盘产出的四项改进项，§5 是交付后修订 |
 | 两个必做实验（15） | 根目录 `experiment-a.md`、`experiment-a-y-review.md`；`retrospective.md §1、§2` | 实验 A 的设计与控制变量、两组评审原文（X 23 条、Y 18 条）、六条局限；实验 B 的豁免说明在复盘第二节；4.1 交付后修订的变更控制见第五节 |
-| 演示与团队协作（5） | 本文档的「团队分工」一节；终期演示录屏 | 四人的职责划分与对应产物；提交分布说明；演示内容 |
+| 演示与团队协作（5） | 本文档的「团队分工」一节；终期演示录屏 `演示视频/12月11日.mp4` | 四人的职责划分与对应产物；提交分布说明；演示内容 |
 | 加分项（≤5） | `.trae/skills/rule-compliance-check/SKILL.md`；根目录 `rule-compliance-check-report.md`；`retrospective.md §4` | 用 bmb 模块自定义的规则检查工作流，以及对 4 个提交、50 条判定的复核结果 |
 
 必交产物的完整路径：
@@ -181,6 +181,10 @@ cd lecture-waitlist-backend && mvn test
 | 2601020019 方鹏 | 成员 | 故事 2-3 补位幂等、2-4 退出候补与截止清空、2-5 候补顺序审计；编写团队 README 文档（readme.docx） | `spec-2-3`、`spec-2-4`、`spec-2-5`、`PromotionIdempotencyServiceTest`、`WaitlistClearSchedulerTest`、`WaitlistAuditRoundTripTest` |
 
 **提交分布说明**：四人的工作以规划产物、各故事 spec 的评审处置（Review Triage Log）、实验记录与演示的形式留在仓库中；提交线只保留一条，是为了避免多分支合并冲突与工具配置不一致。`decision-log.md` 的 15 条决策记录的是人对智能体建议的取舍，不涉及人际分歧。
+
+## 演示视频
+
+终期演示录屏：`演示视频/12月11日.mp4`（约 301 MB）。因超过 Git 单文件大小限制，视频不纳入 Git 提交，随仓库封存包或网盘单独提交；本文档与演示内容中的路径均指该文件。
 
 ## AI 使用声明
 
